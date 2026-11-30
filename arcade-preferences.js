@@ -2588,6 +2588,68 @@
       'I have read and accept this notice.'
     ]
   ];
+  rows.push(
+    ["Safe Zone", "Safe Zone", "安全区", "Zona segura", "सुरक्षित क्षेत्र", "Zona segura", "安全地帯", "Zone sûre", "안전 구역", "Безопасная зона", "Sigurna zona", "Безбедна зона"],
+    ["Swap", "Swap", "换位", "Intercambio", "जगह बदलें", "Troca", "位置交換", "Échange", "자리 바꾸기", "Обмен местами", "Zamjena mjesta", "Замена на места"],
+    ["Jump", "Jump", "跳跃", "Salto", "छलाँग", "Salto", "ジャンプ", "Saut", "점프", "Прыжок", "Skok", "Скок"],
+    ["Shadow Freeze", "Shadow Freeze", "冻结影子", "Congelar sombras", "परछाइयाँ रोकें", "Congelar sombras", "影を停止", "Gel des ombres", "그림자 멈추기", "Заморозка теней", "Zamrzni sjene", "Замрзни ги сенките"],
+    ["Shadow Erase", "Shadow Erase", "消除影子", "Borrar sombras", "परछाइयाँ मिटाएँ", "Apagar sombras", "影を消去", "Effacement des ombres", "그림자 지우기", "Стирание теней", "Obriši sjene", "Избриши ги сенките"],
+    ["Shadow Reverse", "Shadow Reverse", "影子倒退", "Invertir sombras", "परछाइयाँ उलटें", "Inverter sombras", "影を逆再生", "Inversion des ombres", "그림자 역행", "Обратный ход теней", "Preokreni sjene", "Врати ги сенките наназад"],
+    ["Reveal", "Reveal", "显现", "Revelar", "प्रकट करें", "Revelar", "可視化", "Révélation", "드러내기", "Обнаружение", "Otkrij", "Откриј"],
+    ["Focus", "Focus", "专注", "Concentración", "एकाग्रता", "Foco", "集中", "Concentration", "집중", "Концентрация", "Fokus", "Фокус"],
+    ["Confusion", "Confusion", "迷惑", "Confusión", "भ्रम", "Confusão", "混乱", "Confusion", "혼란", "Обман", "Zbunjenost", "Збунување"],
+    ["Pull", "Pull", "拉拽", "Arrastre", "खींचें", "Puxar", "引き寄せ", "Attraction", "끌어당기기", "Притягивание", "Povuci", "Повлечи"],
+    ["Schild", "Shield", "护盾", "Escudo", "ढाल", "Escudo", "シールド", "Bouclier", "보호막", "Щит", "Štit", "Штит"],
+    ["Freeze", "Freeze", "冻结", "Congelación", "रोकें", "Congelar", "停止", "Gel", "정지", "Заморозка", "Zamrzni", "Замрзни"],
+    ["Skill-Modus", "Skill mode", "技能模式", "Modo de habilidades", "कौशल मोड", "Modo de habilidades", "スキルモード", "Mode compétences", "스킬 모드", "Режим навыков", "Način s vještinama", "Режим со вештини"],
+    ["Skill", "Skill", "技能", "Habilidad", "कौशल", "Habilidade", "スキル", "Compétence", "스킬", "Навык", "Vještina", "Вештина"],
+    ["Einzelspieler", "Single player", "单人", "Un jugador", "एक खिलाड़ी", "Um jogador", "一人プレイ", "Solo", "싱글 플레이", "Один игрок", "Jedan igrač", "Еден играч"],
+    ["Attrappe", "Decoy", "诱饵", "Señuelo", "छलावा", "Isca", "おとり", "Leurre", "미끼", "Приманка", "Mamac", "Мамка"],
+    ["Lokale Spielfigur", "Local character", "本地角色", "Personaje local", "स्थानीय पात्र", "Personagem local", "ローカルキャラクター", "Personnage local", "로컬 캐릭터", "Локальный персонаж", "Lokalni lik", "Локален лик"],
+    ["Zentraler Charakter", "Shared character", "共享角色", "Personaje compartido", "साझा पात्र", "Personagem partilhada", "共通キャラクター", "Personnage partagé", "공용 캐릭터", "Общий персонаж", "Zajednički lik", "Заеднички лик"],
+    ["Hindernisabstand", "Obstacle spacing", "障碍物间距", "Distancia entre obstáculos", "बाधाओं के बीच दूरी", "Distância entre obstáculos", "障害物の間隔", "Espacement des obstacles", "장애물 간격", "Интервал между препятствиями", "Razmak prepreka", "Растојание меѓу пречките"],
+    ["Tarnung", "Camouflage", "伪装", "Camuflaje", "छलावरण", "Camuflagem", "カモフラージュ", "Camouflage", "위장", "Маскировка", "Kamuflaža", "Камуфлажа"],
+    ["Frühere Ergebnisse", "Previous results", "历史成绩", "Resultados anteriores", "पिछले परिणाम", "Resultados anteriores", "過去の結果", "Résultats précédents", "이전 결과", "Предыдущие результаты", "Prijašnji rezultati", "Претходни резултати"],
+    ["Gesamtsicherung exportieren", "Export full backup", "导出完整备份", "Exportar copia completa", "पूरा बैकअप निर्यात करें", "Exportar cópia completa", "完全バックアップを出力", "Exporter la sauvegarde complète", "전체 백업 내보내기", "Экспорт полной резервной копии", "Izvezi potpunu sigurnosnu kopiju", "Извези целосна резервна копија"],
+    ["Gesamtsicherung importieren", "Import full backup", "导入完整备份", "Importar copia completa", "पूरा बैकअप आयात करें", "Importar cópia completa", "完全バックアップを読み込む", "Importer la sauvegarde complète", "전체 백업 가져오기", "Импорт полной резервной копии", "Uvezi potpunu sigurnosnu kopiju", "Увези целосна резервна копија"],
+    ["Gesamtsicherung wiederherstellen?", "Restore the full backup?", "恢复完整备份？", "¿Restaurar la copia completa?", "पूरा बैकअप बहाल करें?", "Restaurar a cópia completa?", "完全バックアップを復元しますか？", "Restaurer la sauvegarde complète ?", "전체 백업을 복원할까요?", "Восстановить полную резервную копию?", "Vratiti potpunu sigurnosnu kopiju?", "Да се обнови целосната резервна копија?"],
+    ["Sicherung konnte nicht exportiert werden.", "Could not export the backup.", "无法导出备份。", "No se pudo exportar la copia.", "बैकअप निर्यात नहीं हो सका।", "Não foi possível exportar a cópia.", "バックアップを出力できませんでした。", "Impossible d’exporter la sauvegarde.", "백업을 내보낼 수 없습니다.", "Не удалось экспортировать резервную копию.", "Izvoz sigurnosne kopije nije uspio.", "Резервната копија не можеше да се извезе."],
+    ["Sicherung konnte nicht importiert werden.", "Could not import the backup.", "无法导入备份。", "No se pudo importar la copia.", "बैकअप आयात नहीं हो सका।", "Não foi possível importar a cópia.", "バックアップを読み込めませんでした。", "Impossible d’importer la sauvegarde.", "백업을 가져올 수 없습니다.", "Не удалось импортировать резервную копию.", "Uvoz sigurnosne kopije nije uspio.", "Резервната копија не можеше да се увезе."],
+    ["Spielstand konnte nicht geprüft oder gespeichert werden.", "Could not verify or save the game.", "无法验证或保存游戏进度。", "No se pudo verificar o guardar la partida.", "खेल की जाँच या सहेजना संभव नहीं हुआ।", "Não foi possível verificar ou guardar o jogo.", "セーブデータの確認または保存に失敗しました。", "Impossible de vérifier ou d’enregistrer la partie.", "게임을 확인하거나 저장할 수 없습니다.", "Не удалось проверить или сохранить игру.", "Nije bilo moguće provjeriti ili spremiti igru.", "Играта не можеше да се провери или зачува."],
+    ["Für P2 auswählen", "Select for P2", "为玩家2选择", "Elegir para J2", "खिलाड़ी 2 के लिए चुनें", "Selecionar para J2", "P2 に選択", "Choisir pour J2", "P2용으로 선택", "Выбрать для P2", "Odaberi za P2", "Избери за P2"],
+    ["Aktiver Charakter P2", "Active P2 character", "玩家2当前角色", "Personaje activo de J2", "खिलाड़ी 2 का सक्रिय पात्र", "Personagem ativa de J2", "P2 の使用キャラクター", "Personnage actif de J2", "P2 활성 캐릭터", "Активный персонаж P2", "Aktivni lik P2", "Активен лик на P2"],
+    ["{player} gewinnt", "{player} wins", "{player} 获胜", "{player} gana", "{player} जीता", "{player} vence", "{player} の勝ち", "{player} gagne", "{player} 승리", "{player} побеждает", "{player} pobjeđuje", "{player} победува"]
+  );
+  rows.push(
+    ["Vibration ausgeschaltet", "Vibration disabled", "振动已关闭", "Vibración desactivada", "कंपन बंद है", "Vibração desativada", "振動はオフです", "Vibration désactivée", "진동 꺼짐", "Вибрация выключена", "Vibracija je isključena", "Вибрацијата е исклучена"],
+    ["Test angefordert – bitte prüfen, ob das Gerät vibriert.", "Test requested. Check whether the device vibrates.", "已请求测试。请检查设备是否振动。", "Prueba solicitada. Comprueba si vibra el dispositivo.", "परीक्षण शुरू हुआ। जाँचें कि उपकरण कंपन करता है।", "Teste pedido. Verifica se o dispositivo vibra.", "テストを開始しました。端末が振動するか確認してください。", "Test demandé. Vérifiez si l’appareil vibre.", "테스트를 요청했습니다. 기기가 진동하는지 확인하세요.", "Тест запущен. Проверьте, вибрирует ли устройство.", "Test je pokrenut. Provjeri vibrira li uređaj.", "Тестот е побаран. Провери дали уредот вибрира."],
+    ["Browser hat Vibration nicht bestätigt.", "Browser did not confirm vibration.", "浏览器未确认振动。", "El navegador no confirmó la vibración.", "ब्राउज़र ने कंपन की पुष्टि नहीं की।", "O navegador não confirmou a vibração.", "ブラウザーは振動を確認しませんでした。", "Le navigateur n’a pas confirmé la vibration.", "브라우저가 진동을 확인하지 않았습니다.", "Браузер не подтвердил вибрацию.", "Preglednik nije potvrdio vibraciju.", "Прелистувачот не ја потврди вибрацијата."],
+    ["P1 Siege", "P1 wins", "玩家1胜场", "Victorias de J1", "खिलाड़ी 1 की जीत", "Vitórias de J1", "P1 の勝利数", "Victoires de J1", "P1 승리 횟수", "Победы P1", "Pobjede P1", "Победи на P1"],
+    ["P2 Siege", "P2 wins", "玩家2胜场", "Victorias de J2", "खिलाड़ी 2 की जीत", "Vitórias de J2", "P2 の勝利数", "Victoires de J2", "P2 승리 횟수", "Победы P2", "Pobjede P2", "Победи на P2"],
+    ["Unentschieden", "Draw", "平局", "Empate", "बराबरी", "Empate", "引き分け", "Égalité", "무승부", "Ничья", "Neriješeno", "Нерешено"],
+    ["Bestpunktzahl", "Best score", "最高分", "Mejor puntuación", "सर्वश्रेष्ठ स्कोर", "Melhor pontuação", "最高スコア", "Meilleur score", "최고 점수", "Лучший результат", "Najbolji rezultat", "Најдобар резултат"],
+    ["Warnung: Zufällige Drehungen können Schwindel verursachen.", "Warning: random rotations may cause dizziness.", "警告：随机旋转可能引起头晕。", "Aviso: los giros aleatorios pueden causar mareo.", "चेतावनी: बेतरतीब घुमाव चक्कर पैदा कर सकते हैं।", "Aviso: rotações aleatórias podem causar tonturas.", "警告：ランダムな回転でめまいが起きる場合があります。", "Attention : les rotations aléatoires peuvent provoquer des vertiges.", "경고: 무작위 회전은 어지럼증을 유발할 수 있습니다.", "Предупреждение: случайные повороты могут вызвать головокружение.", "Upozorenje: nasumične rotacije mogu izazvati vrtoglavicu.", "Предупредување: случајните вртења може да предизвикаат вртоглавица."],
+    ["Spiegeln beim Zeichnen", "Mirror drawing", "镜像绘制", "Dibujo simétrico", "प्रतिबिंबित चित्रण", "Desenho espelhado", "左右反転描画", "Dessin en miroir", "대칭으로 그리기", "Зеркальное рисование", "Zrcalno crtanje", "Цртање со огледало"],
+    ["Farbe ersetzen", "Replace colour", "替换颜色", "Sustituir color", "रंग बदलें", "Substituir cor", "色を置換", "Remplacer la couleur", "색상 바꾸기", "Заменить цвет", "Zamijeni boju", "Замени боја"],
+    ["Ersetzen", "Replace", "替换", "Sustituir", "बदलें", "Substituir", "置換", "Remplacer", "바꾸기", "Заменить", "Zamijeni", "Замени"],
+    ["Vibration testen", "Test vibration", "测试振动", "Probar vibración", "कंपन जाँचें", "Testar vibração", "振動テスト", "Tester la vibration", "진동 테스트", "Проверить вибрацию", "Isprobaj vibraciju", "Провери вибрација"],
+    ["Kreis", "Circle", "圆形", "Círculo", "वृत्त", "Círculo", "円", "Cercle", "원", "Круг", "Krug", "Круг"],
+    ["Ellipse", "Ellipse", "椭圆", "Elipse", "दीर्घवृत्त", "Elipse", "楕円", "Ellipse", "타원", "Эллипс", "Elipsa", "Елипса"],
+    ["Dreieck", "Triangle", "三角形", "Triángulo", "त्रिभुज", "Triângulo", "三角形", "Triangle", "삼각형", "Треугольник", "Trokut", "Триаголник"],
+    ["Spielstand-Prüfung fehlgeschlagen. Einstellungen und eigene Designs bleiben erhalten; Fortschrittsdaten konnten nicht verifiziert werden. Ein gültiges Backup kann sie wiederherstellen.", "Save integrity check failed. Settings and custom designs are kept. A valid backup can restore unverified progress.", "存档校验失败。设置和自定义设计已保留。可用有效备份恢复未验证的进度。", "Error al verificar la partida. Se conservan los ajustes y diseños. Una copia válida puede recuperar el progreso.", "सेव की जाँच विफल रही। सेटिंग और अपने डिज़ाइन सुरक्षित हैं। सही बैकअप से प्रगति बहाल हो सकती है।", "Falhou a verificação. As definições e os designs mantêm-se. Uma cópia válida pode recuperar o progresso.", "セーブの検証に失敗しました。設定と自作デザインは保持されます。有効なバックアップから進行状況を復元できます。", "Vérification impossible. Les paramètres et créations sont conservés. Une sauvegarde valide peut restaurer la progression.", "저장 확인에 실패했습니다. 설정과 디자인은 유지됩니다. 올바른 백업으로 진행 상황을 복원할 수 있습니다.", "Проверка сохранения не удалась. Настройки и дизайны сохранены. Исправная копия может восстановить прогресс.", "Provjera nije uspjela. Postavke i dizajni su sačuvani. Valjana kopija može obnoviti napredak.", "Проверката не успеа. Поставките и дизајните се зачувани. Важечка копија може да го обнови напредокот."],
+    ["Startgeschwindigkeit", "Starting speed", "初始速度", "Velocidad inicial", "शुरुआती गति", "Velocidade inicial", "初期速度", "Vitesse initiale", "시작 속도", "Начальная скорость", "Početna brzina", "Почетна брзина"],
+    ["Geschwindigkeit ändern", "Change speed", "更改速度", "Cambiar velocidad", "गति बदलें", "Alterar velocidade", "速度を変更", "Modifier la vitesse", "속도 변경", "Изменить скорость", "Promijeni brzinu", "Промени брзина"],
+    ["Die neue Geschwindigkeit beträgt ", "The new speed is ", "新速度为 ", "La nueva velocidad es ", "नई गति है ", "A nova velocidade é ", "新しい速度：", "La nouvelle vitesse est de ", "새 속도: ", "Новая скорость: ", "Nova brzina je ", "Новата брзина е "],
+    ["Spielmodus", "Game mode", "游戏模式", "Modo de juego", "खेल मोड", "Modo de jogo", "ゲームモード", "Mode de jeu", "게임 모드", "Режим игры", "Način igre", "Режим на игра"],
+    ["Spieler", "Player", "玩家", "Jugador", "खिलाड़ी", "Jogador", "プレイヤー", "Joueur", "플레이어", "Игрок", "Igrač", "Играч"],
+    ["Hauptmenü-Charakter", "Main menu character", "主菜单角色", "Personaje del menú principal", "मुख्य मेनू का पात्र", "Personagem do menu principal", "メインメニューのキャラクター", "Personnage du menu principal", "메인 메뉴 캐릭터", "Персонаж главного меню", "Lik glavnog izbornika", "Лик од главното мени"],
+    ["Bitte drehe dein Gerät ins Querformat.", "Please rotate your device to landscape.", "请将设备旋转为横屏。", "Gira el dispositivo en horizontal.", "उपकरण को आड़ा घुमाएँ।", "Roda o dispositivo na horizontal.", "端末を横向きにしてください。", "Tournez l’appareil en mode paysage.", "기기를 가로로 돌려 주세요.", "Поверните устройство горизонтально.", "Okreni uređaj vodoravno.", "Свртете го уредот хоризонтално."],
+    ["Bestenliste: ", "Leaderboard: ", "排行榜：", "Clasificación: ", "लीडरबोर्ड: ", "Classificação: ", "ランキング：", "Classement : ", "순위표: ", "Таблица лидеров: ", "Ljestvica: ", "Ранг-листа: "],
+    ["Alle", "All", "全部", "Todo", "सभी", "Todos", "すべて", "Tous", "모두", "Все", "Sve", "Сите"],
+    ["Noch keine Rekorde.", "No records yet.", "暂无记录。", "Aún no hay récords.", "अभी कोई रिकॉर्ड नहीं है।", "Ainda não existem recordes.", "記録はまだありません。", "Aucun record pour l’instant.", "아직 기록이 없습니다.", "Рекордов пока нет.", "Još nema rekorda.", "Сè уште нема рекорди."],
+    ["Punkte", "Score", "得分", "Puntuación", "स्कोर", "Pontuação", "スコア", "Score", "점수", "Очки", "Bodovi", "Поени"],
+    ["Joystick", "Joystick", "摇杆", "Palanca virtual", "जॉयस्टिक", "Comando virtual", "ジョイスティック", "Joystick", "조이스틱", "Джойстик", "Upravljačka palica", "Џојстик"]
+  );
   const catalog = Object.fromEntries(
     rows.map(([de, en, zh, es, hi, pt, ja, fr, ko, ru, southSlavic, mk]) => [
       de,
@@ -2785,6 +2847,53 @@
       dialog.showModal();
     });
   }
+  const restoreJournal = '_miniArcadeRestoreJournal';
+  function putStored(key, value) {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  }
+  function restoreEntries(entries, onRollbackFailure) {
+    if (localStorage.getItem(restoreJournal) !== null) throw Error('Restore recovery pending');
+    const changed = [...entries].filter(([key, value]) => localStorage.getItem(key) !== value);
+    if (!changed.length) return;
+    const before = changed.map(([key]) => [key, localStorage.getItem(key)]);
+    // If the original cannot be journaled within the storage budget, keep it intact.
+    localStorage.setItem(restoreJournal, JSON.stringify(before));
+    try {
+      changed.sort((a, b) => Number(a[1] !== null) - Number(b[1] !== null));
+      for (const [key, value] of changed) putStored(key, value);
+      localStorage.removeItem(restoreJournal);
+    } catch (error) {
+      try {
+        for (const [key] of before) localStorage.removeItem(key);
+        for (const [key, value] of before) putStored(key, value);
+        localStorage.removeItem(restoreJournal);
+      } catch {
+        onRollbackFailure?.(before);
+      }
+      throw error;
+    }
+  }
+  function recoverRestore() {
+    const raw = localStorage.getItem(restoreJournal);
+    if (raw === null) return false;
+    const before = JSON.parse(raw);
+    if (!Array.isArray(before) || !before.every(entry => Array.isArray(entry) && entry.length === 2 &&
+        typeof entry[0] === 'string' && entry[0] !== restoreJournal &&
+        (typeof entry[1] === 'string' || entry[1] === null))) throw Error('Invalid restore journal');
+    for (const [key] of before) localStorage.removeItem(key);
+    for (const [key, value] of before) putStored(key, value);
+    localStorage.removeItem(restoreJournal);
+    return true;
+  }
+  try {
+    if (localStorage.getItem(restoreJournal) !== null) {
+      if (navigator.locks) navigator.locks.request('miniArcade.restore', () => {
+        if (recoverRestore()) location.reload();
+      }).catch(() => {});
+      else recoverRestore();
+    }
+  } catch {}
   window.addEventListener('storage', (event) => {
     if (event.key === languageKey || event.key === null) {
       updateLanguage();
@@ -2799,6 +2908,7 @@
   updateLanguage();
   window.arcadeUi = Object.freeze({
     translate,
+    restoreEntries,
     selectedLanguage,
     chooseLanguage,
     contentAccepted,

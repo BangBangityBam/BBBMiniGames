@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mini Arcade</title>
+    <style>
+      html { color-scheme: dark; background: #10141e; }
+      body { font: 1rem system-ui, sans-serif; margin: 0; color: #eef4ff; }
+      main { width: min(90%, 32rem); margin: 12dvh auto; }
+      button { min-height: 44px; max-width: 100%; font: inherit; padding: .5rem 1rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Mini Arcade</h1>
+      <p id="description"></p>
+      <button type="button" id="repair"></button>
+      <p id="status" role="status"></p>
+    </main>
+    <script>
+      (() => {
+        const version = '2.3.35';
+        const locales = ['en-GB','zh','es','hi','pt','ja','de','fr','ko','ru','hr','sr','bs','mk','en-US'];
+        const english = ['Reinstall Mini Arcade and keep saved games.', 'Install', 'Installation failed. Try again while online.'];
+        const croatian = ['Ponovno instaliraj Mini Arcade i zadrži spremljene igre.', 'Instaliraj', 'Instalacija nije uspjela. Pokušaj ponovno uz mrežnu vezu.'];
+        const labels = [
+          english,
+          ['重新安装 Mini Arcade 并保留游戏存档。', '安装', '安装失败。请联网重试。'],
+          ['Reinstala Mini Arcade y conserva las partidas guardadas.', 'Instalar', 'Error de instalación. Inténtalo de nuevo con conexión.'],
+          ['सहेजे गए खेल रखते हुए Mini Arcade फिर इंस्टॉल करें।', 'इंस्टॉल करें', 'इंस्टॉलेशन विफल रहा। इंटरनेट से जुड़कर फिर कोशिश करें।'],
+          ['Reinstala a Mini Arcade e mantém os jogos guardados.', 'Instalar', 'A instalação falhou. Tenta novamente com ligação à Internet.'],
+          ['セーブデータを保持して Mini Arcade を再インストールします。', 'インストール', 'インストールに失敗しました。オンラインでもう一度お試しください。'],
+          ['Mini Arcade neu installieren und Spielstände behalten.', 'Installieren', 'Installation fehlgeschlagen. Versuche es mit Internetverbindung erneut.'],
+          ['Réinstallez Mini Arcade en conservant les parties sauvegardées.', 'Installer', 'Installation échouée. Réessayez avec une connexion.'],
+          ['저장 데이터를 유지한 채 Mini Arcade를 다시 설치합니다.', '설치', '설치에 실패했습니다. 인터넷에 연결해 다시 시도하세요.'],
+          ['Переустановите Mini Arcade с сохранением игр.', 'Установить', 'Установка не удалась. Повторите попытку при подключении к сети.'],
+          croatian,
+          ['Ponovo instaliraj Mini Arcade i zadrži sačuvane igre.', 'Instaliraj', 'Instalacija nije uspjela. Pokušaj ponovo uz mrežnu vezu.'],
+          croatian,
+          ['Преинсталирај ја Mini Arcade и задржи ги зачуваните игри.', 'Инсталирај', 'Инсталацијата не успеа. Обиди се повторно со интернет-врска.'],
+          english
+        ];
+        const browser = navigator.language.split('-')[0];
+        let index = locales.findIndex(locale => locale === browser || locale.startsWith(browser + '-'));
+        try {
+          const stored = localStorage.getItem('miniArcade.language');
+          if (stored !== null && locales[Number(stored)]) index = Number(stored);
+        } catch {}
+        const [description, install, failure] = labels[index] || english;
+        document.documentElement.lang = locales[index] || 'en';
+        document.querySelector('#description').textContent = description;
+        const button = document.querySelector('#repair');
+        const status = document.querySelector('#status');
+        button.textContent = install + ' ' + version;
+        button.onclick = async () => {
+          button.disabled = true;
+          status.textContent = '';
+          try {
+            const service = navigator.serviceWorker;
+            const script = new URL('./sw.js?v=' + version, location.href).href;
+            const registration = await service.register(script, { updateViaCache: 'none' });
+            const worker = [registration.installing, registration.waiting, registration.active]
+              .find(candidate => candidate?.scriptURL === script);
+            if (!worker) throw Error('Release unavailable');
+            if (service.controller?.scriptURL !== script) {
+              await new Promise((resolve, reject) => {
+                const timeout = setTimeout(() => finish(false), 15000);
+                function finish(ok) {
+                  clearTimeout(timeout);
+                  worker.removeEventListener('statechange', check);
+                  service.removeEventListener('controllerchange', check);
+                  if (ok) resolve();
+                  else reject(Error('Release unavailable'));
+                }
+                function check() {
+                  if (service.controller?.scriptURL === script) finish(true);
+                  else if (worker.state === 'redundant') finish(false);
+                  else if (worker.state === 'installed') worker.postMessage('activate');
+                }
+                worker.addEventListener('statechange', check);
+                service.addEventListener('controllerchange', check);
+                check();
+              });
+            }
+            location.replace('./index.html');
+          } catch {
+            status.textContent = failure;
+            button.disabled = false;
+          }
+        };
+      })();
+    </script>
+  </body>
+</html>

@@ -1,22 +1,24 @@
-const VERSION = '2.3.32';
+const VERSION = '2.3.35';
 const scope = new URL(self.registration.scope);
 const prefix = 'mini-arcade-v1:' + scope.pathname + ':';
 const CACHE = prefix + VERSION;
 const DIGESTS = {
-  "./index.html": "899baaffde9d17e5b563c9a08056498a0abf7015ed01a863b44de559707128fc",
-  "./pixel-rush.html": "69b1c32793468350b4c7396d78412056e00c51029227ad9abb98e3a1917df0af",
+  "./index.html": "64622d06f5bc4ef3a6f54f128d4a87783e7f5ba59a5d1ab75fe7a22905d85910",
+  "./pixel-rush.html": "908e2b1a2d6884dff6d6f1a046041c3e3cb35e6c87c48998e6e4d201c85e7e67",
+  "./repair.html": "339b4f5797a001b59801b433beb606c07aa3ace4d28a64489ad077fb4006ef77",
   "./manifest.json": "273040fbbe9d504e98cf75e7b57c49d14a72e26f763617ae62402cb1538d1c2f",
   "./icon-192.png": "e9a5d552266a64db0c75beddcbb83b1344394170ef84cd5257e9d7349493e4d4",
   "./icon-512.png": "80dbdba41e4aa91bee83986037ccebf83367533def6bdd0e34db63c6bb043957",
-  "./arcade.js?v=2.3.32": "a5752bfacad12c38ace64e4930f82c28baa1d71333b4baa2d73dbff57499c769",
-  "./arcade-preferences.js?v=2.3.32": "73479d3be6d6079c37af1308feb45ae9b49282c26f5e9950d4fa0e8d3c859659",
-  "./startup37.js?v=2.3.32": "c052384e6acb08cfb0914e71617927651291dedc8b8f57a6f99dd9a1133b0911",
-  "./game.js?v=2.3.32": "6f653ccfe6756d85e4774d89144f2ec3a78ce171677b29258e79666603e2ab52"
+  "./arcade.js?v=2.3.35": "d72872d4fa86ed829c86c40fb1e6fa87233978810a58d1dc7a02edd0fbc2be73",
+  "./arcade-preferences.js?v=2.3.35": "66a1d97126c0d29b74e9297b1200578015b0c1407d243be5ab30e7ad01006d30",
+  "./startup37.js?v=2.3.35": "0fa2b95e5e4c48ed93888fd68bd19b4daf544bdf463f2e2a2abfc4108adf52d4",
+  "./game.js?v=2.3.35": "1bb0aef87bb198d4f8130e0f21964062d071dab8bc1aee9980203cefd5f1d5fe"
 };
 const urlFor = (path) => new URL(path, scope).href;
 const assets = new Map(Object.entries(DIGESTS).map(([path, digest]) => [urlFor(path), digest]));
 const shell = urlFor('./index.html');
 const pixelShell = urlFor('./pixel-rush.html');
+const repairShell = urlFor('./repair.html');
 
 // Verify the release before activating its cache
 async function verifiedResponse(url, expected) {
@@ -50,10 +52,23 @@ self.addEventListener('message', (event) => {
 });
 
 // Retain caches belonging to other repository paths
+async function previousCache(keys = null) {
+  const names = keys ?? await caches.keys();
+  const latest = names.filter(key => key.startsWith(prefix) && key !== CACHE)
+    .filter(key => /^\d+\.\d+\.\d+$/.test(key.slice(prefix.length)))
+    .sort((a, b) => {
+      const x = a.slice(prefix.length).split('.').map(Number);
+      const y = b.slice(prefix.length).split('.').map(Number);
+      return y[0] - x[0] || y[1] - x[1] || y[2] - x[2];
+    });
+  return latest[0];
+}
+
 async function cleanOldCaches() {
   const keys = await caches.keys();
+  const previous = await previousCache(keys);
   for (const key of keys) {
-    if (key === CACHE || key.startsWith('pixel-rush-arcade-verified-')) continue;
+    if (key === CACHE || key === previous || key.startsWith('pixel-rush-arcade-verified-')) continue;
     if (key.startsWith(prefix)) {
       await caches.delete(key);
       continue;
@@ -101,6 +116,17 @@ async function releaseAsset(url) {
     return Response.error();
   }
 }
+async function previousScript(url) {
+  try {
+    const previous = await previousCache();
+    if (previous && url.search === '?v=' + previous.slice(prefix.length)) {
+      const cache = await caches.open(previous);
+      const response = await cache.match(url.href);
+      if (response) return response;
+    }
+  } catch {}
+  return Response.error();
+}
 self.addEventListener('fetch', (event) => {
   const request = event.request,
     url = new URL(request.url);
@@ -115,6 +141,8 @@ self.addEventListener('fetch', (event) => {
       event.respondWith(Response.redirect(pixelShell));
     } else if (url.pathname === new URL(pixelShell).pathname) {
       event.respondWith(releaseAsset(pixelShell));
+    } else if (url.pathname === new URL(repairShell).pathname) {
+      event.respondWith(releaseAsset(repairShell));
     } else if (url.pathname === scope.pathname || url.pathname === new URL(shell).pathname) {
       event.respondWith(releaseAsset(shell));
     }
@@ -125,6 +153,6 @@ self.addEventListener('fetch', (event) => {
       (file) => url.pathname === new URL(file, scope).pathname
     )
   ) {
-    event.respondWith(Response.error());
+    event.respondWith(previousScript(url));
   }
 });

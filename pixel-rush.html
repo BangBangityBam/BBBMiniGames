@@ -1095,6 +1095,9 @@
         grid-column: 3;
         grid-row: 1;
       }
+      #localBoards39 section:has(.localSkill39:not([hidden])) { grid-template-rows: minmax(0,1fr) auto; }
+      .localSkill39 { grid-column: 1 / -1; grid-row: 2; min-width:0; min-height:0; padding: 0.25em; font-size:clamp(0.7rem,2.5vmin,1.2rem); }
+      .localSkill39[hidden] { display:none; }
       .localCover39 {
         position: absolute;
         inset: 0;
@@ -1201,6 +1204,24 @@
         white-space: normal;
         overflow-wrap: anywhere;
       }
+
+      /* Keep navigation usable with narrow screens and long translations. */
+      body.menu-page:not(.playing) #screen button,
+      body.menu-page:not(.playing) #screen select {
+        min-height: 44px; max-width: 100%; min-width: 0;
+        white-space: normal; overflow-wrap: anywhere;
+      }
+      body.menu-page:not(.playing) #screen nav button { margin: 8px 0; }
+      body.menu-page:not(.playing) #arcadeReturn42 {
+        min-height: 44px; padding: 10px 12px; box-sizing: border-box;
+        text-align: center; text-decoration: none; border: 1px solid #52637e;
+        border-radius: 9px; max-width: 100%; overflow-wrap: anywhere;
+      }
+      body.menu-page:not(.playing) button:focus-visible,
+      body.menu-page:not(.playing) a:focus-visible,
+      body.menu-page:not(.playing) select:focus-visible {
+        outline: 2px solid #70e6bd; outline-offset: 2px;
+      }
     </style>
   </head>
   <body>
@@ -1220,13 +1241,13 @@
     </main>
     <script
       defer
-      src="./arcade-preferences.js?v=2.3.32"
-      integrity="sha256-c0edO+bWB5w3rxMI/rRa6bSSgsJvXplQ1PoOjTyFllk="
+      src="./arcade-preferences.js?v=2.3.35"
+      integrity="sha256-ZqHZcSbA0pt06Sl7EgBXgBWwwUB9JDvlqzDnrQEAbTA="
     ></script>
     <script
       defer
-      src="./startup37.js?v=2.3.32"
-      integrity="sha256-wFI4TmrLCM+wkU5xYXknZRKR3tyLj1em+Z3ZoRM7CRE="
+      src="./startup37.js?v=2.3.35"
+      integrity="sha256-D6K5Xl5MSO2TiI/Wi9GbTa9US99GPy4qKr/EEIrfUtQ="
     ></script>
   </body>
 </html>

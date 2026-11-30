@@ -57,6 +57,7 @@ const defaults = () => ({
   theme: '#34445b',
   shape: 'circle',
   face: 'smile',
+  useSharedAvatar: true,
   outline: true,
   pattern: 'grid',
   accent: '#7088a5',
@@ -137,6 +138,8 @@ function normalizeConfig(input, id = mode) {
   }
   return result;
 }
+const soloSkills = [['safeZone', 'swapEnemy', 'jump'], ['freeze', 'erase', 'reverse', 'reveal'], ['focus']];
+const skillNames = {safeZone:'Safe Zone', swapEnemy:'Swap', jump:'Jump', freeze:'Shadow Freeze', erase:'Shadow Erase', reverse:'Shadow Reverse', reveal:'Reveal', focus:'Focus', confusion:'Confusion'};
 function validRecord(r, id) {
   return (
     r &&
@@ -147,16 +150,17 @@ function validRecord(r, id) {
     difficulties.includes(r.difficulty) &&
     typeof r.win === 'boolean' &&
     typeof r.custom === 'boolean' &&
-    (r.legacy === undefined || r.legacy === true)
+    (r.legacy === undefined || r.legacy === true) &&
+    (r.skill === undefined || soloSkills[id]?.includes(r.skill))
   );
 }
 function normalizeRecords(values, id) {
   return values
     .filter((r) => validRecord(r, id))
-    .map(({ time, win, variant, difficulty, custom, legacy }) =>
+    .map(({ time, win, variant, difficulty, custom, legacy, skill }) =>
       legacy
         ? { time, win, variant, difficulty, custom, legacy: true }
-        : { time, win, variant, difficulty, custom }
+        : { time, win, variant, difficulty, custom, ...(skill ? { skill } : {}) }
     );
 }
 function sealState(id, settings, results) {
@@ -268,10 +272,10 @@ function records() {
   return [];
 }
 function allRecords() {
-  return [...records(), ...(sessionRecords.get(mode) || [])];
+  return [...records(), ...storedSoloResults(), ...(sessionRecords.get(mode) || [])];
 }
 function save() {
-  const results = allRecords();
+  const results = [...records(), ...(sessionRecords.get(mode) || [])];
   if (!stateWarning && commitState(cfg, results)) {
     sessionRecords.delete(mode);
     sessionSettings.delete(mode);
@@ -279,15 +283,44 @@ function save() {
   announceStorage();
 }
 function store(record) {
-  const results = allRecords();
-  if (!stateWarning && commitState(cfg, [...results, record])) {
-    sessionRecords.delete(mode);
-    sessionSettings.delete(mode);
-  } else {
-    sessionRecords.set(mode, [...(sessionRecords.get(mode) || []), record]);
-    sessionSettings.set(mode, { ...cfg });
+  if (!stateWarning) {
+    try {
+      localStorage.setItem(stateKey() + '.result.' + resultID(), sealResult(record));
+      return;
+    } catch {
+      storageWarning = 'Änderungen dieser Sitzung konnten bisher nicht gespeichert werden.';
+    }
   }
+  sessionRecords.set(mode, [...(sessionRecords.get(mode) || []), record]);
+  sessionSettings.set(mode, { ...cfg });
   announceStorage();
+}
+function sealResult(entry) {
+  const data = JSON.stringify(entry);
+  return JSON.stringify({ data, check: checksum(data) });
+}
+function unsealResult(raw) {
+  const envelope = JSON.parse(raw);
+  if (typeof envelope?.data !== 'string' || checksum(envelope.data) !== envelope.check)
+    throw Error('Invalid result checksum');
+  return JSON.parse(envelope.data);
+}
+function resultID() {
+  return globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
+}
+function soloResultKeys(id = mode) {
+  const prefix = 'miniArcade47.' + id + '.state.result.';
+  return Object.keys(localStorage).filter(name => name.startsWith(prefix));
+}
+function storedSoloResults() {
+  try {
+    return soloResultKeys().flatMap(name => {
+      try {
+        const entry = unsealResult(localStorage.getItem(name));
+        return validRecord(entry, mode) ? [entry] : [];
+      } catch { return []; }
+    });
+  } catch { return []; }
 }
 function downloadData(data, filename) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
@@ -320,7 +353,7 @@ async function importData(file) {
         throw Error('Invalid backup');
       data = {
         cfg: normalizeConfig(envelope.cfg, id),
-        records: normalizeRecords(envelope.records, id).map((r) => ({ ...r, legacy: true }))
+        records: normalizeRecords(envelope.records, id).map(({ skill, ...r }) => ({ ...r, legacy: true }))
       };
       if (
         !confirm(
@@ -335,7 +368,11 @@ async function importData(file) {
       if (!confirm(tr('Einstellungen und Ergebnisse dieses Spiels durch die Sicherung ersetzen?')))
         return;
     }
-    const saved = commitState(data.cfg, data.records);
+    const entries = new Map(soloResultKeys(id).map(name => [name, null]));
+    entries.set(stateKey(), JSON.stringify(sealState(id, data.cfg, data.records)));
+    const restore = () => replaceStorageEntries(entries);
+    const saved = navigator.locks ? await navigator.locks.request('miniArcade.restore', restore) : restore();
+    if (mode !== id) return;
     if (saved) {
       cfg = data.cfg;
       stateWarning = '';
@@ -356,7 +393,132 @@ async function importData(file) {
       );
   }
 }
+// Portable backup of all arcade games, including multiplayer records and suspended rounds.
+const arcadeBackupKey = name => /^(?:miniArcade(?:47\.|\.)|pixelRush(?:$|Run22$|TrainingRound$|LocalRound\.|\.))/.test(name);
+const sessionRoundKey = name => /^(miniArcade47\.[0-2]\.round|pixelRushTrainingRound|pixelRushLocalRound\.(coop|versus))$/.test(name);
+function replaceStorageEntries(entries) {
+  window.arcadeUi.restoreEntries(entries, before => {
+    downloadData(backupEnvelope(before), 'mini-arcade-recovery.json');
+  });
+  return true;
+}
+function backupEnvelope(entries) {
+  const payload = JSON.stringify([...entries].filter(([, value]) => value !== null));
+  return { format: 'mini-arcade-complete', version: 2, payload, checksum: checksum(payload) };
+}
+function collectBackup() {
+  const entries = new Map(Object.keys(localStorage).filter(arcadeBackupKey).sort()
+    .map(name => [name, localStorage.getItem(name)]));
+  for (const name of Object.keys(sessionStorage).filter(sessionRoundKey)) {
+    if (!entries.has(name)) entries.set(name, sessionStorage.getItem(name));
+  }
+  return entries;
+}
+function exportArcadeBackup() {
+  try { downloadData(backupEnvelope(collectBackup()), 'mini-arcade-complete.json'); }
+  catch { alert(tr('Sicherung konnte nicht exportiert werden.')); }
+}
+function validateBackupEntry(name, value) {
+  let match;
+  if (name === 'miniArcade.language' && !/^(?:[0-9]|1[0-4])$/.test(value))
+    throw Error('Invalid language');
+  if (name.startsWith('pixelRush.matchResult.')) {
+    const result = decodePixelSeal(JSON.parse(value));
+    if (!['coop','versus'].includes(result?.type) || !finite(result.elapsed) ||
+        !pair(result.scores, score => Number.isSafeInteger(score) && score >= 0) ||
+        !Number.isInteger(result.mode) || result.mode < 0 || result.mode > 4 ||
+        !/^(normal|rotation|reverse|time30|time60|time120)(-skills-(none|shield|freeze)-(none|shield|freeze))?$/.test(result.kind))
+      throw Error('Invalid Pixel Rush result');
+  }
+  if ((match = /^miniArcade47\.([0-2])\.state$/.exec(name))) {
+    readState(JSON.parse(value), +match[1]);
+  } else if ((match = /^miniArcade47\.([0-2])\.state\.result\./.exec(name))) {
+    if (!validRecord(unsealResult(value), +match[1])) throw Error('Invalid result');
+  } else if ((match = /^miniArcade47\.([0-2])\.round$/.exec(name))) {
+    const envelope = JSON.parse(value);
+    if (checksum(envelope.data) !== envelope.check ||
+        !validSoloRound(JSON.parse(envelope.data), +match[1])) throw Error('Invalid round');
+  } else if ((match = /^miniArcade\.sharedCoop\.v1\.([01])$/.exec(name))) {
+    const round = JSON.parse(value);
+    if (round !== null && !validSharedRound(round, +match[1])) throw Error('Invalid co-op');
+  } else if (name === 'miniArcade.sharedCoop.v1') {
+    const list = JSON.parse(value, (_, v) => v === '__infinity__' ? Number.MAX_SAFE_INTEGER : v);
+    if (!matchList(list, pair => Array.isArray(pair) && pair.length === 2 &&
+        [0,1].includes(pair[0]) && validSharedRound(pair[1], pair[0]), 2)) throw Error('Invalid co-op');
+  } else if (name === trustSaveKey(true) || name === trustSaveKey(false)) {
+    if (!validTrustRound(JSON.parse(value), name === trustSaveKey(true))) throw Error('Invalid Trust round');
+  } else if (name.startsWith('miniArcade.matchResult.')) {
+    if (!validMatchResult(unsealResult(value))) throw Error('Invalid multiplayer result');
+  } else if (name === 'pixelRush') {
+    const cfg = JSON.parse(value);
+    if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) throw Error('Invalid Pixel Rush data');
+    if (cfg.guard36) {
+      const progress = decodePixelSeal(cfg.guard36);
+      if (!Array.isArray(progress.best) || ![4,5].includes(progress.best.length) ||
+          !progress.best.every(n => Number.isSafeInteger(n) && n >= 0)) throw Error('Invalid progress');
+    }
+  } else if (/^pixelRush(?:Run22|TrainingRound|LocalRound\.(coop|versus))$/.test(name)) {
+    const encoded = JSON.parse(value);
+    const round = encoded?.v === 36 ? decodePixelSeal(encoded) : encoded;
+    if (!round || !Number.isInteger(round.mode) || round.mode < 0 || round.mode > 4 ||
+        (name.includes('LocalRound') ? !pair(round.boards, board => Array.isArray(board.rows)) :
+         !Array.isArray(round.rows) || !finite(round.runSeconds))) throw Error('Invalid Pixel Rush round');
+  } else if (/^miniArcade\.avatar\.[01]$/.test(name)) {
+    if (!/^data:image\/png;base64,[a-z0-9+/=]+$/i.test(value)) throw Error('Invalid avatar');
+  } else if (name === 'miniArcade.avatar.1.selection') {
+    const choice = JSON.parse(value);
+    if (!['solid','custom','preset'].includes(choice?.type) ||
+        !Number.isInteger(choice.index) || !/^#[a-f0-9]{6}$/i.test(choice.color)) throw Error('Invalid selection');
+  }
+}
+function decodePixelSeal(seal) {
+  if (seal.v !== 36 || typeof seal.p !== 'string') throw Error('Invalid seal');
+  const raw = new TextDecoder('utf-8', { fatal: true }).decode(
+    Uint8Array.from(atob(seal.p), ch => ch.charCodeAt(0) ^ 93)
+  );
+  if (checksum(raw) !== seal.c) throw Error('Invalid checksum');
+  return JSON.parse(raw);
+}
+async function importArcadeBackup(file) {
+  if (!file) return;
+  try {
+    if (file.size > 32000000) throw Error('Size');
+    const data = JSON.parse(await file.text());
+    if (data.format !== 'mini-arcade-complete' || ![1, 2].includes(data.version) ||
+        typeof data.payload !== 'string' || checksum(data.payload) !== data.checksum) throw Error('Integrity');
+    const entries = JSON.parse(data.payload);
+    if (!Array.isArray(entries) || entries.length > 20000 || !entries.every(entry =>
+      Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'string' &&
+      arcadeBackupKey(entry[0]) && typeof entry[1] === 'string') ||
+      new Set(entries.map(entry => entry[0])).size !== entries.length) throw Error('Invalid backup');
+    for (const [name, value] of entries) validateBackupEntry(name, value);
+    if (!confirm(tr('Gesamtsicherung wiederherstellen?'))) return;
+    const restore = () => {
+      const before = collectBackup();
+      downloadData(backupEnvelope(before), 'mini-arcade-before-restore.json');
+      const updates = new Map();
+      for (const name of before.keys()) {
+        if (data.version === 2 || !sessionRoundKey(name)) updates.set(name, null);
+      }
+      for (const [key, value] of entries) updates.set(key, value);
+      replaceStorageEntries(updates);
+      if (data.version === 2) {
+        for (const name of Object.keys(sessionStorage).filter(sessionRoundKey)) sessionStorage.removeItem(name);
+      }
+    };
+    if (navigator.locks) await navigator.locks.request('miniArcade.restore', restore);
+    else restore();
+    location.reload();
+  } catch { alert(tr('Sicherung konnte nicht importiert werden.')); }
+}
 function backupControls(a) {
+  button(a, 'Gesamtsicherung exportieren', exportArcadeBackup);
+  const completeLabel = document.createElement('label');
+  completeLabel.textContent = tr('Gesamtsicherung importieren');
+  const completeFile = document.createElement('input');
+  completeFile.type = 'file'; completeFile.accept = '.json,application/json';
+  completeFile.onchange = () => { const selected = completeFile.files[0]; completeFile.value = ''; importArcadeBackup(selected); };
+  completeLabel.append(completeFile); a.append(completeLabel);
   button(a, 'JSON-Sicherung exportieren', () =>
     downloadData(sealState(mode, cfg, allRecords()), 'mini-arcade-' + mode + '.json')
   );
@@ -388,6 +550,7 @@ function backupControls(a) {
 
 // Navigation and round controls
 const suspendedRounds = new Map();
+let lastRoundCheckpoint = 0;
 
 function suspendRound() {
   const round = {
@@ -414,39 +577,46 @@ function suspendRound() {
   suspendedRounds.set(mode, round);
   try {
     const data = JSON.stringify(round);
-    sessionStorage.setItem(key() + '.round', JSON.stringify({ data, check: checksum(data) }));
-  } catch {}
+    localStorage.setItem(key() + '.round', JSON.stringify({ data, check: checksum(data) }));
+    sessionStorage.removeItem(key() + '.round');
+  } catch { warnCheckpoint(); }
 }
 
 function readSuspendedRound() {
   if (suspendedRounds.has(mode)) return suspendedRounds.get(mode);
   try {
-    const { data, check } = JSON.parse(sessionStorage.getItem(key() + '.round'));
+    const { data, check } = JSON.parse(localStorage.getItem(key() + '.round') ?? sessionStorage.getItem(key() + '.round'));
     if (typeof data !== 'string' || data.length > maximumBackupSize || checksum(data) !== check)
       return null;
     const round = JSON.parse(data);
-    if (
-      !variants[mode].includes(round.run?.variant) ||
-      !difficulties.includes(round.run.difficulty) ||
-      !Number.isFinite(round.t) || round.t < 0 ||
-      !Number.isFinite(round.p?.x) ||
-      !Number.isFinite(round.p?.y) ||
-      !Number.isInteger(round.grid) ||
-      round.grid < 1 || round.grid > 20 ||
-      round.tiles?.length !== round.grid * round.grid ||
-      !['bots', 'tiles', 'history', 'shadows', 'hazards'].every((name) => Array.isArray(round[name]))
-    )
-      return null;
+    if (!validSoloRound(round, mode)) throw Error('Invalid solo round');
     suspendedRounds.set(mode, round);
     return round;
   } catch {
+    if (rawRoundExists()) warnCheckpoint();
     return null;
   }
+}
+function rawRoundExists() {
+  try { return localStorage.getItem(key() + '.round') !== null || sessionStorage.getItem(key() + '.round') !== null; }
+  catch { return false; }
+}
+function validSoloRound(round, id) {
+  return validRules(round?.run, id) && validClock(round.t) && onBoard(round.p) &&
+    [8, 12, 16].includes(round.grid) && finite(round.countdown, 0, 3) && finite(round.acc, -1e-8, .25) &&
+    matchList(round.tiles, tile => tile && [0,1,2].includes(tile.state) && validClock(tile.until), 256) &&
+    round.tiles.length === round.grid ** 2 &&
+    matchList(round.bots, bot => onBoard(bot) && Number.isFinite(bot.dir), 30) &&
+    validTrail(round.history) && matchList(round.shadows, validShadow, 10) &&
+    matchList(round.hazards, validHazard, 1000) &&
+    [round.nextDrop, round.nextShadow, round.nextHazard, round.nextTrick, round.noticeUntil].every(validClock) &&
+    (!round.run.skillState || (soloSkills[id].includes(round.run.skillState.skill) && validClock(round.run.skillState.readyAt)));
 }
 
 function clearSuspendedRound() {
   suspendedRounds.delete(mode);
   try {
+    localStorage.removeItem(key() + '.round');
     sessionStorage.removeItem(key() + '.round');
   } catch {}
 }
@@ -471,6 +641,8 @@ function screen(which) {
   window.scrollTo(0, 0);
   $('back').textContent = backLabel(which);
   $('sub').hidden = which !== 'sub';
+  $('skillPlay').hidden = !soloSkills[mode].length;
+  updateSkillButton();
   if (which === 'sub') $('continueRound').hidden = !readSuspendedRound();
   $('panel').hidden = which !== 'panel';
   c.hidden = which !== 'play';
@@ -583,9 +755,7 @@ function apply() {
   document.documentElement.style.setProperty('--base', (76 * cfg.size) / 100 + 'px');
   document.documentElement.style.setProperty('--knob', (34 * cfg.size) / 100 + 'px');
   document.documentElement.style.setProperty('--opacity', cfg.opacity / 100);
-  $('joy').style.marginLeft = cfg.side === 'right' ? 'auto' : '0';
-  $('joy').style.width = '75%';
-  $('pad').style.justifyContent = cfg.side === 'right' ? 'end' : 'start';
+  updateControlButton();
 }
 $('modes').onclick = () => {
   let a = panel('Spielmodi');
@@ -607,8 +777,13 @@ $('settings').onclick = () => {
   ])
     field(a, l, k, check);
   field(a, 'FPS', 'fps', ['30', '60', '90', '120', 'max']);
-  button(a, 'Charaktereditor', () => editor(false));
+  button(a, 'Charaktereditor', () => {
+    if (paused) suspendRound();
+    location.href = './pixel-rush.html?characters=1';
+  });
   button(a, 'Theme-Editor', () => editor(true));
+  field(a, 'Zentraler Charakter', 'useSharedAvatar', check);
+  button(a, 'Lokale Spielfigur', () => editor(false));
   if (mode === 0) {
     field(a, 'Bots', 'bots', range(1, 15), true);
     field(a, 'Arena', 'arena', ['8', '12', '16'], true);
@@ -707,10 +882,70 @@ $('play').onclick = () => {
 };
 $('ranks').onclick = () => {
   let a = panel('Bestenliste');
+  const category = document.createElement('select');
+  category.setAttribute('aria-label', tr('Spielmodus'));
+  for (const [value, label] of [['solo','Einzelspieler'],['coop','CO-OP'], ...(mode === 2 ? [['versus','Versus']] : [])]) {
+    const option = document.createElement('option'); option.value = value; option.textContent = tr(label); category.append(option);
+  }
+  a.append(category);
+  const filter = document.createElement('select');
+  filter.setAttribute('aria-label', tr('Skill'));
+  for (const skill of ['', ...soloSkills[mode]]) {
+    const option = document.createElement('option');
+    option.value = skill; option.textContent = tr(skill ? skillNames[skill] : 'Classic'); filter.append(option);
+  }
+  a.append(filter);
+  const results = document.createElement('div'); a.append(results);
+  function renderRanks() {
+  results.replaceChildren();
+  filter.hidden = category.value !== 'solo';
+  if (category.value !== 'solo') {
+    const add = text => { const p = document.createElement('p'); p.textContent = text; results.append(p); };
+    add(tr(cfg.variant) + ' · ' + tr(cfg.difficulty));
+    const local = matchResults(mode, category.value).filter(record =>
+      record.variant === cfg.variant && record.difficulty === cfg.difficulty &&
+      record.custom === cfg.custom && record.rules === rulesSignature(rulesFor(cfg)));
+    const groups = new Map();
+    for (const record of local) {
+      const group = record.skills.join('/');
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(record);
+    }
+    for (const [group, records] of groups) {
+      let summary = group.split('/').map(skill => tr(skillNames[skill])).join(' / ');
+      summary += ' · ' + tr('Spiele') + ': ' + records.length;
+      summary += ' · ' + tr('Rekord') + ': ' + Math.max(...records.map(r => r.score)).toFixed(1);
+      if (category.value === 'versus') {
+        summary += ' · ' + ['p1','p2','draw'].map((outcome, i) =>
+          (i < 2 ? 'P' + (i + 1) : tr('Unentschieden')) + ': ' + records.filter(r => r.outcome === outcome).length
+        ).join(' · ');
+      }
+      add(summary);
+    }
+    let foundLegacy = false;
+    try {
+      if (category.value === 'coop') {
+        const old = localStorage.getItem(`miniArcade.coop.skills.${mode}.${cfg.difficulty}.${cfg.variant}`);
+        if (old !== null && finite(Number(old))) {
+          add(tr('Frühere Ergebnisse') + ' · ' + tr('Rekord') + ': ' + Number(old).toFixed(1));
+          foundLegacy = true;
+        }
+      } else {
+        const old = legacyTrustResult(`miniArcade.trustVersus.skills.${cfg.difficulty}.${cfg.variant}`);
+        if (Object.keys(old).length) {
+          add(tr('Frühere Ergebnisse') + ' · P1: ' + (old.wins?.[0] || 0) + ' · P2: ' + (old.wins?.[1] || 0)
+            + ' · ' + tr('Unentschieden') + ': ' + (old.draws || 0) + ' · ' + tr('Rekord') + ': ' + (old.best || 0));
+          foundLegacy = true;
+        }
+      }
+    } catch {}
+    if (!foundLegacy && !local.length) add(tr('Noch keine Rekorde'));
+    return;
+  }
   let r = allRecords()
     .filter(
       (r) =>
-        !r.legacy &&
+        !r.legacy && (r.skill || '') === filter.value &&
         r.variant === cfg.variant &&
         r.difficulty === cfg.difficulty &&
         r.custom === cfg.custom
@@ -720,21 +955,35 @@ $('ranks').onclick = () => {
   let q = document.createElement('p');
   q.textContent =
     tr(cfg.variant) + ' · ' + tr(cfg.difficulty) + (cfg.custom ? ' · ' + tr('Custom') : '');
-  a.append(q);
+  results.append(q);
   if (!r.length) {
     const empty = document.createElement('p');
     empty.textContent = tr('Noch keine Rekorde');
-    a.append(empty);
+    results.append(empty);
   }
   r.forEach((r, i) => {
     let q = document.createElement('p');
     q.textContent = i + 1 + '. ' + r.time.toFixed(1) + ' s' + (r.win ? ' · ' + tr('Sieg') : '');
-    a.append(q);
+    results.append(q);
   });
+  }
+  category.onchange = filter.onchange = renderRanks; renderRanks();
 };
 $('stats').onclick = () => {
   let a = panel('Statistiken'),
     r = allRecords();
+  for (const type of ['coop', ...(mode === 2 ? ['versus'] : [])]) {
+    const rounds = matchResults(mode, type);
+    const summary = document.createElement('p');
+    summary.textContent = (type === 'coop' ? 'CO-OP' : 'Versus') + ' · ' + tr('Spiele') + ': ' +
+      rounds.length + ' · ' + tr('Spielzeit') + ': ' + Math.round(rounds.reduce((sum, round) => sum + round.time, 0)) + ' s';
+    if (type === 'versus') {
+      summary.textContent += ' · P1: ' + rounds.filter(round => round.outcome === 'p1').length +
+        ' · P2: ' + rounds.filter(round => round.outcome === 'p2').length + ' · ' + tr('Unentschieden') + ': ' +
+        rounds.filter(round => round.outcome === 'draw').length;
+    } else summary.textContent += ' · ' + tr('Siege') + ': ' + rounds.filter(round => round.outcome === 'win').length;
+    a.append(summary);
+  }
   a.append(
     document.createTextNode(
       tr('Spiele') +
@@ -876,36 +1125,74 @@ function beep(freq = 440) {
     o.stop(audio.currentTime + 0.15);
   } catch {}
 }
-function start() {
-  if (readSuspendedRound() && !confirm(tr('Pausierte Runde ersetzen?'))) return;
+function chooseSkillRound() {
+  const a = panel('Skill-Modus');
+  for (const skill of soloSkills[mode]) {
+    if (skill === 'swapEnemy' && cfg.variant === 'Endless') continue;
+    button(a, skillNames[skill], () => start(skill));
+  }
+  button(a, 'Spielmenü', () => screen('sub'));
+}
+function useSoloSkill() {
+  if (!running || countdown > 0 || !run?.skillState) return;
+  const state = run.skillState;
+  if (mode === 0) activateArenaSkill(state, p, bots, t, direction(), grid);
+  else if (mode === 1) activateShadowSkill(state.skill, 1, t, shadows, state);
+  else if (mode === 2) activateFocus(state, hazards, t);
+  updateSkillButton();
+}
+function updateSkillControl(button, label, disabled) {
+  if (button.textContent !== label) button.textContent = label;
+  if (button.disabled !== disabled) button.disabled = disabled;
+}
+
+function updateSkillButton() {
+  const b = $('soloSkill');
+  const state = run?.skillState;
+  b.hidden = $('game').dataset.screen !== 'play' || !state;
+  if (b.hidden) return;
+  const remaining = Math.max(0, (state.readyAt ?? 0) - t);
+  const unavailable = (state.skill === 'focus' && !hazards?.some(hazard => hazard.born <= t)) ||
+    (state.skill === 'swapEnemy' && !bots?.some(bot => !bot.ally)) ||
+    (mode === 1 && state.skill !== 'reveal' && !shadows?.length);
+  const used = state.used || (state.skill === 'erase' && state.readyAt > 0);
+
+  const label = tr(skillNames[state.skill]) + (used ? ' · —' : remaining > 0 ? ' · ' + Math.ceil(remaining) + ' s' : '');
+  updateSkillControl(b, label, Boolean(!running || countdown > 0 || used || remaining > 0 || unavailable));
+}
+$('soloSkill').onclick = useSoloSkill;
+$('skillPlay').onclick = chooseSkillRound;
+function rulesSignature(rules) {
+  if (!rules.custom) return '';
+  return JSON.stringify(['bots','arena','speed','warning','delay','shadowCount','obstacles','laser',
+    'zones','fake','reverse','swap','illusion','frequency'].map(key => rules[key]));
+}
+
+function rulesFor(settings) {
+  const ready = { ...settings, factor: difficultyFactors[difficulties.indexOf(settings.difficulty)] || 1 };
+  if (!ready.custom) {
+    const standard = defaults();
+    for (const key of ['bots', 'arena', 'speed', 'warning', 'delay', 'shadowCount',
+      'obstacles', 'laser', 'zones', 'fake', 'reverse', 'swap', 'illusion', 'frequency']) {
+      ready[key] = standard[key];
+    }
+  }
+  return ready;
+}
+
+function start(skill = null) {
+  if (!running && !paused && (readSuspendedRound() || rawRoundExists()) &&
+      !confirm(tr('Pausierte Runde ersetzen?'))) return;
   clearSuspendedRound();
   stop();
-  run = { ...cfg, factor: difficultyFactors[difficulties.indexOf(cfg.difficulty)] };
-  if (!run.custom) {
-    let d = defaults();
-    for (let k of [
-      'bots',
-      'arena',
-      'speed',
-      'warning',
-      'delay',
-      'shadowCount',
-      'obstacles',
-      'laser',
-      'zones',
-      'fake',
-      'reverse',
-      'swap',
-      'illusion',
-      'frequency'
-    ])
-      run[k] = d[k];
-  }
+  run = rulesFor(cfg);
+  if (soloSkills[mode].includes(skill)) run.skillState = { skill, readyAt: 0 };
   if (run.sound) beep();
   scoreText = '';
   $('score').textContent = '';
   t = 0;
   countdown = 3;
+  lastRoundCheckpoint = 0;
   acc = 0;
   p = { x: 180, y: 180 };
   grid = +run.arena;
@@ -927,12 +1214,14 @@ function start() {
   reverse = swap = false;
   noticeUntil = 0;
   openRound();
+  suspendRound();
 }
 function openRound() {
   background = document.createElement('canvas');
   background.width = background.height = 360;
   backdrop(background.getContext('2d'), run, 360, 360);
   $('score').textContent = scoreText = '';
+  updateControlButton();
   paused = true;
   screen('play');
   $('resume').click();
@@ -941,7 +1230,6 @@ function openRound() {
 $('continueRound').onclick = () => {
   const round = readSuspendedRound();
   if (!round) return;
-  clearSuspendedRound();
   ({
     run,
     t,
@@ -964,12 +1252,14 @@ $('continueRound').onclick = () => {
     moving
   } = round);
   updateRoundPresentation();
+  lastRoundCheckpoint = t;
   openRound();
+  suspendRound();
 };
 function end(msg, win = false) {
   const previous = allRecords().reduce(
     (best, r) =>
-      !r.legacy &&
+      !r.legacy && r.skill === run.skillState?.skill &&
       r.variant === run.variant &&
       r.difficulty === run.difficulty &&
       r.custom === run.custom
@@ -982,9 +1272,11 @@ function end(msg, win = false) {
     win,
     variant: run.variant,
     difficulty: run.difficulty,
-    custom: run.custom
+    custom: run.custom,
+    ...(run.skillState ? { skill: run.skillState.skill } : {})
   };
   if (validRecord(result, mode)) store(result);
+  clearSuspendedRound();
   stop();
   if (run.sound) beep(win ? 660 : 150);
   if (run.vibration) navigator.vibrate?.(100);
@@ -996,7 +1288,7 @@ function end(msg, win = false) {
     Math.max(t, previous).toFixed(1) +
     ' s';
   a.append(best);
-  button(a, 'Erneut spielen', start);
+  button(a, 'Erneut spielen', () => start(run.skillState?.skill));
   button(a, 'Spielmenü', () => screen('sub'));
 }
 $('pause').onclick = () => {
@@ -1007,7 +1299,9 @@ $('pause').onclick = () => {
   sync();
   $('resume').hidden = false;
   $('pause').hidden = true;
+  updateSkillButton();
   button($('actions'), 'Einstellungen', () => $('settings').click()).id = 'pauseSettings';
+  suspendRound();
 };
 $('resume').onclick = () => {
   if (!paused) return;
@@ -1017,11 +1311,12 @@ $('resume').onclick = () => {
   sync();
   $('resume').hidden = true;
   $('pause').hidden = false;
+  updateSkillButton();
   $('pauseSettings')?.remove();
   frame = requestAnimationFrame(loop);
 };
 $('again').onclick = () => {
-  if (confirmRoundAction('Aktuelle Runde beenden und neu starten?')) start();
+  if (confirmRoundAction('Aktuelle Runde beenden und neu starten?')) start(run.skillState?.skill);
 };
 function confirmRoundAction(message) {
   if (!running && !paused) return true;
@@ -1049,6 +1344,7 @@ function updateRoundPresentation() {
     'color',
     'theme',
     'shape',
+    'useSharedAvatar',
     'face',
     'outline',
     'pattern',
@@ -1097,16 +1393,23 @@ function sync() {
   $('pad').hidden = !running || $('control').value !== 'pad';
   joy.hidden = !running || $('control').value !== 'joy';
 }
-$('control').onchange = () => {
-  try {
-    cfg.control = $('control').value;
-    if (run) run.control = cfg.control;
-    save();
-  } catch {}
+function updateControlButton() {
+  const button = $('control');
+  const pad = (run && (running || paused) ? run.control : cfg?.control) === 'pad';
+  button.value = pad ? 'pad' : 'joy';
+  button.setAttribute('aria-pressed', String(pad));
+  button.textContent = tr('Touch-Steuerung') + ' · ' + tr(pad ? 'Pfeiltasten' : 'Joystick');
+}
+$('control').onclick = () => {
+  if (!running && !paused) return;
+  cfg.control = run.control === 'pad' ? 'joy' : 'pad';
+  run.control = cfg.control;
+  updateControlButton();
   sync();
-  $('control').blur();
+  save();
 };
 addEventListener('keydown', (e) => {
+  if (running && e.code === 'KeyE' && !e.repeat && !['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName)) { useSoloSkill(); }
   let k = keymap[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (running && k && !['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName)) {
     e.preventDefault();
@@ -1116,7 +1419,10 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => held.delete(e.code || e.key));
 function suspendGame() {
   if (running) $('pause').click();
-  else reset();
+  else {
+    reset();
+    if (paused) suspendRound();
+  }
 }
 addEventListener('blur', suspendGame);
 addEventListener('pagehide', suspendGame);
@@ -1190,7 +1496,33 @@ function move(o, x, y, dt, s) {
 function tile(o) {
   return tiles[Math.floor((o.y / 360) * grid) * grid + Math.floor((o.x / 360) * grid)];
 }
-function character(g, x, y, cfg, r = 7) {
+const sharedAvatarCache = new Map();
+let sharedAvatarSources = [];
+function refreshSharedAvatars() {
+  try {
+    const first = localStorage.getItem('miniArcade.avatar.0');
+    const next = [first, localStorage.getItem('miniArcade.avatar.1') || first];
+    next.forEach((src, i) => { if (src !== sharedAvatarSources[i]) sharedAvatarCache.delete(i); });
+    sharedAvatarSources = next;
+  } catch {}
+}
+refreshSharedAvatars();
+window.addEventListener('storage', e => { if (!e.key || e.key.startsWith('miniArcade.avatar.')) refreshSharedAvatars(); });
+window.addEventListener('pageshow', refreshSharedAvatars);
+window.addEventListener('focus', refreshSharedAvatars);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshSharedAvatars(); });
+function character(g, x, y, cfg, r = 7, playerIndex = 0, useAvatar = true) {
+  let avatar = sharedAvatarCache.get(playerIndex);
+  if (!avatar) {
+    avatar = new Image(); sharedAvatarCache.set(playerIndex, avatar);
+    const src = sharedAvatarSources[playerIndex];
+    if (src) avatar.src = src;
+  }
+  if (useAvatar && cfg.useSharedAvatar !== false && avatar.complete && avatar.naturalWidth) {
+    const scale = 2*r/Math.max(avatar.naturalWidth,avatar.naturalHeight);
+    const w=avatar.naturalWidth*scale,h=avatar.naturalHeight*scale;
+    g.save();g.imageSmoothingEnabled=false;g.drawImage(avatar,x-w/2,y-h/2,w,h);g.restore();return;
+  }
   g.save();
   g.translate(x, y);
   g.fillStyle = cfg.color;
@@ -1278,7 +1610,7 @@ function editor(theme) {
   let draw = () => {
     let g = preview.getContext('2d');
     backdrop(g, cfg, 240, 120);
-    character(g, 120, 60, cfg, 30);
+    character(g, 120, 60, cfg, 30, 0, theme);
   };
   if (theme) {
     field(a, 'Hintergrund', 'theme', color);
@@ -1323,6 +1655,117 @@ const evasiveAngles = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4);
 let paintAt = 0,
   background = null,
   scoreText = '';
+// Arena skills operate in logical board coordinates, independent of display size.
+function activateArenaSkill(state, player, opponents, now, heading, size) {
+  if (now < (state.readyAt ?? 0)) return false;
+  if (state.skill === 'safeZone') {
+    state.zone = { x: player.x, y: player.y, radius: 360 / size, until: now + 2 };
+    state.readyAt = now + 25;
+  } else if (state.skill === 'swapEnemy') {
+    const enemies = opponents.filter(bot => !bot.ally);
+    if (!enemies.length) return false;
+    const enemy = enemies[Math.floor(Math.random() * enemies.length)];
+    [player.x, enemy.x] = [enemy.x, player.x];
+    [player.y, enemy.y] = [enemy.y, player.y];
+    state.readyAt = now + 15;
+  } else if (state.skill === 'jump') {
+    const length = Math.hypot(...heading);
+    if (!length) return false;
+    const distance = 720 / size;
+    player.x = Math.max(7, Math.min(353, player.x + heading[0] / length * distance));
+    player.y = Math.max(7, Math.min(353, player.y + heading[1] / length * distance));
+    state.readyAt = now + 8;
+  } else return false;
+  return true;
+}
+// Shared pull state is serializable and uses simulation seconds.
+function beginTeamPull(team, actor, now, cooldown) {
+  if (team.pull || ![0, 1].includes(actor) || now < (team.readyAt[actor] || 0)) return false;
+  team.pull = { actor, target: 1 - actor, until: now + 0.35 };
+  team.readyAt[actor] = now + cooldown;
+  return true;
+}
+function advanceTeamPull(team, players, now, dt) {
+  const pull = team.pull;
+  if (!pull) return false;
+  const actor = players[pull.actor], target = players[pull.target];
+  const remaining = Math.max(dt, pull.until - now + dt);
+  const fraction = Math.min(1, dt / remaining);
+  target.x += (actor.x - target.x) * fraction;
+  target.y += (actor.y - target.y) * fraction;
+  if (now >= pull.until) { target.x = actor.x; target.y = actor.y; team.pull = null; }
+  return true;
+}
+function teamPullProtected(team, index) {
+  return team.pull?.target === index;
+}
+// Shared local team state. All timers are simulation seconds and survive pause/continue.
+function createLocalTeam(skills, difficulty) {
+  return {
+    players: [ {x: 145, y: 180}, {x: 215, y: 180} ],
+    lives: 3, scores: [0, 0], invulnerableUntil: [0, 0],
+    readyAt: [0, 0], pull: null,
+    pullCooldown: difficulty <= 0 ? 3 : difficulty === 1 ? 4 : 5,
+    skills: skills.map(skill => ({skill, readyAt: 0})),
+    trails: [[], []], nextShadows: [0, 0]
+  };
+}
+function teamScore(team) {
+  return team.scores.reduce((sum, score) => sum + score, 0);
+}
+function teamLoseLife(team, index, now, respawn) {
+  if (team.lives <= 0 || now < team.invulnerableUntil[index] || teamPullProtected(team, index)) return false;
+  team.lives--;
+  if (team.lives > 0) {
+    Object.assign(team.players[index], respawn);
+    team.invulnerableUntil[index] = now + 2;
+  }
+  return true;
+}
+function updateTeamShadows(team, collection, now, delay, cap) {
+  for (let i = 0; i < 2; i++) {
+    if (!team.nextShadows[i]) team.nextShadows[i] = now + delay;
+    const result = recordShadowPath(team.players[i], i + 1, team.trails[i], team.nextShadows[i], now, delay, cap, collection);
+    team.trails[i] = result.trail;
+    team.nextShadows[i] = result.next;
+  }
+  for (const shadow of collection) advanceShadow(shadow, now, delay);
+  return team.players.map((player, i) => collection.some(shadow => shadowHitsPlayer(shadow, player, i + 1, now)));
+}
+// Competitive Trust skill: separate boards, harmless decoys, viewer-specific appearance.
+function activateConfusion(state, actor, target, now, boards, factor = 1, random = Math.random) {
+  if (state.skill !== 'confusion' || now < (state.readyAt ?? 0) || actor === target || !boards[target]) return false;
+  for (let i = 0; i < 3; i++) {
+    boards[target].push({kind: 'moving', horizontal: random() < 0.5,
+      lane: 24 + random() * 312, side: random() < 0.5, fake: true,
+      confusionOwner: actor, born: now + i * 0.2, speed: 100 * factor});
+  }
+  state.readyAt = now + 20;
+  return true;
+}
+function hazardLooksFake(hazard, viewer) {
+  return hazard.fake && (hazard.confusionOwner === undefined || hazard.confusionOwner === viewer);
+}
+function activateFocus(state, collection, now) {
+  if (state.skill !== 'focus' || state.used || !collection.some(hazard => hazard.born <= now)) return false;
+  for (let i = collection.length - 1; i >= 0; i--) {
+    if (collection[i].born <= now) collection.splice(i, 1);
+  }
+  state.used = true;
+  return true;
+}
+function activateTeamSkill(team, index, mode, now, opponents, heading, size, collection) {
+  if (team.lives <= 0 || teamPullProtected(team, index)) return false;
+  const state = team.skills[index];
+  if (!state) return false;
+  if (mode === 0) return activateArenaSkill(state, team.players[index], opponents, now, heading, size);
+  if (mode === 1) return activateShadowSkill(state.skill, index + 1, now, collection, state);
+  return false;
+}
+function arenaProtected(player, state, now) {
+  const zone = state?.zone;
+  return !!zone && now < zone.until && Math.hypot(player.x - zone.x, player.y - zone.y) <= zone.radius;
+}
 function updateArena(dt) {
   if (t >= nextDrop) {
     const safe = tiles.filter((tile) => tile.state === 0);
@@ -1358,34 +1801,73 @@ function updateArena(dt) {
     move(bot, Math.cos(bot.dir), Math.sin(bot.dir), dt, 85 * run.factor);
   }
   bots = bots.filter((bot) => tile(bot).state !== 2);
-  if (tile(p).state === 2) end('Ausgeschieden');
+  if (tile(p).state === 2 && !arenaProtected(p, run.skillState, t)) end('Ausgeschieden');
   else if (run.variant !== 'Endless' && !bots.some((bot) => !bot.ally)) end('Gewonnen', true);
 }
-function updateShadows() {
-  history.push({ x: p.x, y: p.y, t });
-  if (t >= nextShadow) {
-    shadows.push({ start: t, path: history, index: 0 });
-    history = [];
-    const cap = run.custom
-      ? run.shadowCount
-      : run.variant === 'Multiple Shadows'
-        ? 5
-        : run.variant === 'Classic'
-          ? 1
-          : run.shadowCount;
-    while (shadows.length > cap) shadows.shift();
-    nextShadow = t + run.delay;
+// Legacy single-player shadows have no owner field and belong to P1.
+function shadowHitsPlayer(shadow, player, playerId, now) {
+  return (shadow.owner ?? 1) === playerId &&
+    now - shadow.start > 0.7 && dist(player, shadow.path[shadow.index]) < 14;
+}
+// Each player records a separate path and has an independent shadow cap.
+function recordShadowPath(player, owner, trail, next, now, delay, cap, collection) {
+  trail.push({ x: player.x, y: player.y, t: now });
+  if (now < next) return { trail, next };
+  collection.push({ owner, start: now, path: trail, index: 0 });
+  while (collection.filter(shadow => (shadow.owner ?? 1) === owner).length > cap) {
+    collection.splice(collection.findIndex(shadow => (shadow.owner ?? 1) === owner), 1);
   }
+  return { trail: [], next: now + delay };
+}
+// Skill state uses simulation time, so pausing never consumes cooldowns.
+const shadowSkillRules = Object.freeze({ freeze: 20, erase: Infinity, reverse: 35, reveal: 10 });
+function activateShadowSkill(skill, owner, now, collection, state) {
+  if (!Object.hasOwn(shadowSkillRules, skill) || state.skill !== skill || now < (state.readyAt ?? 0)) return false;
+  const own = collection.filter(shadow => (shadow.owner ?? 1) === owner);
+  if (skill !== 'reveal' && !own.length) return false;
+  if (skill === 'erase') {
+    const removed = new Set(own.slice(0, 5));
+    for (let i = collection.length - 1; i >= 0; i--) if (removed.has(collection[i])) collection.splice(i, 1);
+  } else if (skill === 'reveal') {
+    state.revealUntil = now + 2;
+  } else {
+    for (const shadow of own) {
+      shadow.lastPlaybackAt = now;
+      shadow.effect = skill;
+      shadow.effectUntil = now + 2;
+    }
+  }
+  state.readyAt = skill === 'erase' ? Number.MAX_SAFE_INTEGER : now + shadowSkillRules[skill];
+  return true;
+}
+function advanceShadow(shadow, now, delay) {
+  // Preserve the original playback for shadows without skill effects.
+  let elapsed = (now - shadow.start) % delay;
+  if (shadow.effect || shadow.playback !== undefined) {
+    const previous = shadow.lastPlaybackAt ?? now;
+    const dt = Math.max(0, now - previous);
+    const active = Math.max(0, Math.min(dt, (shadow.effectUntil ?? previous) - previous));
+    const normal = dt - active;
+    const direction = shadow.effect === 'freeze' ? 0 : shadow.effect === 'reverse' ? -1 : 1;
+    shadow.playback = ((shadow.playback ?? ((previous - shadow.start) % delay)) + normal + active * direction + delay * 2) % delay;
+    shadow.lastPlaybackAt = now;
+    elapsed = shadow.playback;
+    if (now >= shadow.effectUntil) delete shadow.effect;
+  }
+  const base = shadow.path[0].t;
+  if (shadow.path[shadow.index].t - base > elapsed) shadow.index = 0;
+  while (shadow.index + 1 < shadow.path.length &&
+    shadow.path[shadow.index + 1].t - base <= elapsed) shadow.index++;
+}
+function updateShadows() {
+  const cap = run.custom ? run.shadowCount : run.variant === 'Multiple Shadows' ? 5 :
+    run.variant === 'Classic' ? 1 : run.shadowCount;
+  const recorded = recordShadowPath(p, 1, history, nextShadow, t, run.delay, cap, shadows);
+  history = recorded.trail;
+  nextShadow = recorded.next;
   for (const shadow of shadows) {
-    const elapsed = (t - shadow.start) % run.delay,
-      base = shadow.path[0].t;
-    if (shadow.path[shadow.index].t - base > elapsed) shadow.index = 0;
-    while (
-      shadow.index + 1 < shadow.path.length &&
-      shadow.path[shadow.index + 1].t - base <= elapsed
-    )
-      shadow.index++;
-    if (t - shadow.start > 0.7 && dist(p, shadow.path[shadow.index]) < 14) {
+    advanceShadow(shadow, t, run.delay);
+    if (shadowHitsPlayer(shadow, p, 1, t)) {
       end('Schatten erwischt dich');
       return;
     }
@@ -1427,6 +1909,7 @@ function simulate(dt) {
   if (mode === 1) updateShadows();
 }
 function paint() {
+  updateSkillButton();
   ctx.drawImage(background, 0, 0);
   if (countdown > 0) {
     ctx.fillStyle = 'white';
@@ -1441,12 +1924,25 @@ function paint() {
       ctx.fillStyle = tileColors[square.state];
       ctx.fillRect((i % grid) * size + 1, Math.floor(i / grid) * size + 1, size - 2, size - 2);
     });
+    const zone = run.skillState?.zone;
+    if (zone && t < zone.until) {
+      ctx.save(); ctx.fillStyle = '#50e6b344'; ctx.strokeStyle = '#50e6b3';
+      ctx.beginPath(); ctx.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
     for (const bot of bots) dot(bot, bot.ally ? '#55aaff' : '#ef7790');
     label += ' · ' + tr('Gegner') + ': ' + bots.filter((bot) => !bot.ally).length;
   } else {
     paintHazards();
     if (mode === 1) {
-      for (const shadow of shadows) dot(shadow.path[shadow.index], run.shadowColor);
+      for (const shadow of shadows) {
+        const point = shadow.path[shadow.index];
+        dot(point, run.shadowColor);
+        if (run.skillState?.revealUntil > t && (shadow.owner ?? 1) === 1) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(point.x, point.y, 10, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
       if (run.variant === 'Darkness') {
         const gradient = ctx.createRadialGradient(p.x, p.y, 25, p.x, p.y, 105);
         gradient.addColorStop(0, 'transparent');
@@ -1488,6 +1984,10 @@ function loop(now) {
       run.fps === 'max'
         ? now
         : paintAt + (1 + Math.floor(Math.max(0, now - paintAt) / interval)) * interval;
+  }
+  if (t - lastRoundCheckpoint >= 5) {
+    lastRoundCheckpoint = t;
+    suspendRound();
   }
   frame = requestAnimationFrame(loop);
 }
@@ -1532,6 +2032,7 @@ function updateHazards() {
   if (t >= nextHazard) spawnHazard();
   let hit = false;
   for (const h of hazards) {
+    if (h.born > t) continue;
     const age = t - h.born,
       elapsed = Math.max(0, age - 0.85);
     h.active = age > 0.85;
@@ -1556,12 +2057,14 @@ function updateHazards() {
   hazards = hazards.filter((h) => !h.done);
   return hit;
 }
-function paintHazards() {
-  for (const h of hazards) {
+function paintHazards(collection = hazards, viewer = 0) {
+  for (const h of collection) {
+    if (h.born > t) continue;
+    const looksFake = hazardLooksFake(h, viewer);
     ctx.save();
     ctx.strokeStyle = ctx.fillStyle = mode === 2 && swap ? '#65baff' : '#ff6978';
     ctx.globalAlpha = h.active ? 1 : 0.45;
-    if (h.fake || !h.active) ctx.setLineDash([6, 5]);
+    if (looksFake || !h.active) ctx.setLineDash([6, 5]);
     if (h.kind === 'moving') {
       if (mode === 2 && run.illusion && !run.reduced && h.active) {
         ctx.shadowBlur = 8;
@@ -1569,7 +2072,7 @@ function paintHazards() {
       }
       ctx.beginPath();
       ctx.arc(h.drawX, h.drawY, 13, 0, Math.PI * 2);
-      if (h.fake || !h.active) ctx.stroke();
+      if (looksFake || !h.active) ctx.stroke();
       else ctx.fill();
     } else if (h.kind === 'laser') {
       const rect = h.horizontal ? [0, h.lane - 10, 360, 20] : [h.lane - 10, 0, 20, 360];
@@ -1590,7 +2093,7 @@ function paintHazards() {
 }
 
 // Shared offline updates and version display
-const releaseVersion = '2.3.32';
+const releaseVersion = '2.3.35';
 const currentWorker = './sw.js?v=' + releaseVersion;
 const updateButton = $('arcadeUpdate');
 const updateStatus = $('updateStatus');
@@ -1690,10 +2193,13 @@ async function checkRelease(automatic = false) {
       return;
     }
     if (!onArcadeMenu()) return;
-    rememberCheck(day);
-    if (!confirm(tr('Mini Arcade {version} installieren?').replace('{version}', version))) return;
+    if (!confirm(tr('Mini Arcade {version} installieren?').replace('{version}', version))) {
+      rememberCheck(day);
+      return;
+    }
     installing = true;
     await activateRelease(version);
+    rememberCheck(day);
     location.reload();
   } catch {
     if (installing || !automatic)
@@ -1752,9 +2258,8 @@ function applyArcadeLanguage() {
   };
   for (const [id, label] of Object.entries(labels)) $(id).textContent = tr(label);
   $('play').textContent = '▶ ' + tr('Spielen');
-  $('controlSetting').firstChild.nodeValue = tr('Touch-Steuerung') + ': ';
-  $('control').options[0].textContent = tr('Berühren & ziehen');
-  $('control').options[1].textContent = tr('Pfeiltasten');
+  $('skillPlay').textContent = tr('Skill-Modus');
+  updateControlButton();
   $('joy').querySelector('span').textContent = tr('Berühren & ziehen');
   const directions = {
     up: 'Nach oben',
@@ -1781,3 +2286,647 @@ if (languageRequested) {
 }
 if (window.arcadeUi.selectedLanguage() === null) window.arcadeUi.chooseLanguage(true);
 else if (languageRequested) window.arcadeUi.chooseLanguage();
+
+// Local Trust versus: independent simulation boards, shared clock, viewer-specific decoys.
+const finite = (value, min = 0, max = Number.MAX_SAFE_INTEGER) =>
+  Number.isFinite(value) && value >= min && value <= max;
+const onBoard = (player) =>
+  finite(player?.x, 7, 353) && finite(player?.y, 7, 353);
+const matchList = (value, test, limit) =>
+  Array.isArray(value) && value.length <= limit && value.every(test);
+const pair = (value, test) => Array.isArray(value) && value.length === 2 && value.every(test);
+const validClock = (value) => finite(value);
+const validRules = (value, id) => value && variants[id].includes(value.variant) && difficulties.includes(value.difficulty);
+const validHazard = (hazard) => hazard && ['moving', 'laser', 'zone', 'rule'].includes(hazard.kind)
+  && validClock(hazard.born) && finite(hazard.lane, 0, 360);
+const validTrail = (trail) => matchList(trail, point => onBoard(point) && validClock(point.t), 15000);
+const validShadow = (shadow) => shadow && [1, 2].includes(shadow.owner ?? 1)
+  && validClock(shadow.start) && validTrail(shadow.path)
+  && Number.isInteger(shadow.index) && shadow.index >= 0 && shadow.index < shadow.path.length;
+
+function hasCheckpoint(name) {
+  try {
+    const raw = localStorage.getItem(name);
+    return raw !== null && raw !== 'null';
+  } catch { return false; }
+}
+function checkedCheckpoint(name, validate, parse = JSON.parse) {
+  const raw = localStorage.getItem(name);
+  if (raw === null) return null;
+  const value = parse(raw);
+  if (!validate(value)) throw Error('Invalid checkpoint');
+  return value;
+}
+function warnCheckpoint() {
+  storageWarning = 'Spielstand konnte nicht geprüft oder gespeichert werden.';
+  announceStorage();
+}
+function reportCheckpointError() {
+  if (!cfg) return;
+  warnCheckpoint();
+}
+function makeLocalClock(step, render) {
+  let frameId = 0, last = 0, remainder = 0;
+  function play() {
+    if (frameId) return;
+    last = 0;
+    frameId = requestAnimationFrame(tick);
+  }
+  function stop() {
+    cancelAnimationFrame(frameId);
+    frameId = 0;
+    last = 0;
+  }
+  function tick(now) {
+    frameId = 0;
+    if (last) remainder += Math.min(.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    while (remainder >= simulationStep) {
+      remainder -= simulationStep;
+      if (!step(simulationStep)) {
+        render();
+        last = 0;
+        return;
+      }
+    }
+    render();
+    frameId = requestAnimationFrame(tick);
+  }
+  return { play, stop };
+}
+function appendLocalControls(cell, settings, keys, directions, active) {
+  const shell = document.createElement('div');
+  shell.className = 'match-input';
+  cell.append(shell);
+  const pad = document.createElement('div');
+  const pressed = [];
+  pad.className = 'match-pad';
+  const stick = document.createElement('button');
+  stick.type = 'button';
+  stick.className = 'match-stick';
+  stick.textContent = tr('Joystick');
+  stick.style.setProperty('--match-control-size', settings.size / 100);
+  for (const [symbol, index, label] of [['', -1], ['▲', 2, 'Nach oben'], ['', -1],
+      ['◀', 0, 'Nach links'], ['▼', 3, 'Nach unten'], ['▶', 1, 'Nach rechts']]) {
+    if (index < 0) {
+      pad.append(document.createElement('span'));
+      continue;
+    }
+    const control = button(pad, symbol, () => {});
+    control.setAttribute('aria-label', tr(label));
+    const pointers = new Set();
+    pressed.push([control, pointers]);
+    control.onpointerdown = (e) => {
+      if (!active() || e.button !== 0) return;
+      e.preventDefault();
+      control.setPointerCapture(e.pointerId);
+      pointers.add(e.pointerId);
+      keys.add('t' + index);
+    };
+    control.onpointerup = control.onpointercancel = control.onlostpointercapture = (e) => {
+      pointers.delete(e.pointerId);
+      if (!pointers.size) keys.delete('t' + index);
+    };
+  }
+  let pointer = null, origin;
+  stick.onpointerdown = (e) => {
+    if (!active() || pointer !== null || e.button !== 0) return;
+    e.preventDefault();
+    pointer = e.pointerId;
+    origin = [e.clientX, e.clientY];
+    stick.setPointerCapture(pointer);
+  };
+  stick.onpointermove = (e) => {
+    if (e.pointerId !== pointer || !active()) return;
+    const x = e.clientX - origin[0], y = e.clientY - origin[1];
+    const length = Math.hypot(x, y);
+    directions[0] = length > 7 ? x / length : 0;
+    directions[1] = length > 7 ? y / length : 0;
+  };
+  function release(e) {
+    if (e.pointerId !== pointer) return;
+    pointer = null;
+    directions.fill(0);
+  }
+  stick.onpointerup = stick.onpointercancel = stick.onlostpointercapture = release;
+  function resetControl() {
+    if (pointer !== null && stick.hasPointerCapture(pointer)) stick.releasePointerCapture(pointer);
+    pointer = null;
+    keys.clear();
+    directions.fill(0);
+    for (const [control, pointers] of pressed) {
+      for (const id of pointers) if (control.hasPointerCapture(id)) control.releasePointerCapture(id);
+      pointers.clear();
+    }
+  }
+  function toggle(usePad) {
+    resetControl();
+    pad.hidden = !usePad;
+    stick.hidden = usePad;
+    switcher.textContent = tr('Touch-Steuerung') + ' · ' + tr(usePad ? 'Pfeiltasten' : 'Joystick');
+    switcher.setAttribute('aria-pressed', String(usePad));
+  }
+  const switcher = button(shell, 'Touch-Steuerung', () => toggle(pad.hidden));
+  shell.append(stick, pad);
+  shell.style.opacity = settings.opacity / 100;
+  pad.style.setProperty('--match-control-size', settings.size / 100);
+  toggle(settings.control === 'pad');
+  return resetControl;
+}
+function localDirection(keys, stick) {
+  const has = k => keys.has('k' + k) || keys.has('t' + k);
+  return keys.size ? [+has(1) - +has(0), +has(3) - +has(2)] : stick;
+}
+const matchResultPrefix = 'miniArcade.matchResult.';
+function validMatchResult(result) {
+  return result && [0,1,2].includes(result.id) && ['coop','versus'].includes(result.type)
+    && validRules(result, result.id) && validClock(result.time) && validClock(result.score)
+    && pair(result.skills, skill => [...soloSkills[result.id], 'confusion'].includes(skill))
+    && ['p1','p2','draw','win','loss','complete'].includes(result.outcome);
+}
+function writeMatchResult(result) {
+  if (!validMatchResult(result)) return;
+  try { localStorage.setItem(matchResultPrefix + resultID(), sealResult(result)); }
+  catch { warnCheckpoint(); }
+}
+function matchResults(id, type) {
+  try {
+    return Object.keys(localStorage).filter(name => name.startsWith(matchResultPrefix)).flatMap(name => {
+      try {
+        const result = unsealResult(localStorage.getItem(name));
+        return validMatchResult(result) && result.id === id && (!type || result.type === type) ? [result] : [];
+      } catch { return []; }
+    });
+  } catch { return []; }
+}
+function legacyTrustResult(key) {
+  try { return JSON.parse(localStorage.getItem(key)) || {}; }
+  catch { return {}; }
+}
+
+function makeMatchBackdrop(settings) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 360;
+  backdrop(canvas.getContext('2d'), settings, 360, 360);
+  return canvas;
+}
+
+const trustVersusEntry = document.createElement('button');
+trustVersusEntry.textContent = 'Versus · ' + tr('Skill-Modus');
+$('skillPlay').after(trustVersusEntry);
+const trustCoopEntry = document.createElement('button');
+trustCoopEntry.textContent = 'CO-OP · ' + tr('Skill-Modus');
+trustVersusEntry.after(trustCoopEntry);
+trustCoopEntry.hidden = true;
+const trustEntryObserver = new MutationObserver(() => { trustCoopEntry.hidden = trustVersusEntry.hidden = mode !== 2 || $('sub').hidden; });
+trustEntryObserver.observe($('sub'), {attributes:true, attributeFilter:['hidden']});
+trustVersusEntry.hidden = true;
+trustVersusEntry.onclick = () => {
+  const menu = panel('Trust Your Eyes · Versus');
+  const selections = [0,1].map(i => {
+    const label = document.createElement('label'); label.textContent = `P${i+1} · ${tr('Skill')} `;
+    const select = document.createElement('select');
+    for (const skill of ['focus','confusion']) { const option = document.createElement('option'); option.value=skill; option.textContent=tr(skillNames[skill]); select.append(option); }
+    label.append(select); menu.append(label); return select;
+  });
+  const record = document.createElement('p');
+  const matches = matchResults(2, 'versus').filter(result =>
+    result.difficulty === cfg.difficulty && result.variant === cfg.variant);
+  const legacy = legacyTrustResult('miniArcade.trustVersus.skills.' + cfg.difficulty + '.' + cfg.variant);
+  if (matches.length || Object.keys(legacy).length) {
+    const p1 = matches.filter(match => match.outcome === 'p1').length + (Number(legacy.wins?.[0]) || 0);
+    const p2 = matches.filter(match => match.outcome === 'p2').length + (Number(legacy.wins?.[1]) || 0);
+    const best = matches.reduce((score, match) => Math.max(score, match.score), Number(legacy.best) || 0);
+    record.textContent = 'P1: ' + p1 + ' · P2: ' + p2 + ' · ' + tr('Rekord') + ': ' + best.toFixed(1) + ' s';
+    menu.append(record);
+  }
+  const saved = loadTrustRound(false);
+  if (saved) button(menu, 'Fortsetzen', () => startTrustVersus(saved.skills, false, saved));
+  button(menu, 'Spielen', () => startTrustVersus(selections.map(s=>s.value)));
+};
+const pendingTrustRounds = new Map();
+const trustSaveKey = coop => coop ? 'miniArcade.trustCoop.v1' : 'miniArcade.trustVersus.round';
+function validTrustRound(r, coop) {
+  return r && validRules(r.config, 2) && validClock(r.clock)
+    && pair(r.skills, skill => (coop ? ['focus'] : ['focus', 'confusion']).includes(skill))
+    && pair(r.players, player => onBoard(player) && validClock(player.readyAt)
+      && validClock(player.next) && validClock(player.nextTrick) && validClock(player.invulnerableUntil)
+      && typeof player.alive === 'boolean' && r.skills.includes(player.skill))
+    && pair(r.boards, board => matchList(board, validHazard, 1000))
+    && pair(r.scores, validClock) && Number.isInteger(r.lives) && r.lives >= 1 && r.lives <= 3;
+}
+function loadTrustRound(coop) {
+  if (pendingTrustRounds.has(coop)) return pendingTrustRounds.get(coop);
+  try { return checkedCheckpoint(trustSaveKey(coop), r => validTrustRound(r, coop)); }
+  catch { reportCheckpointError(); return null; }
+}
+trustCoopEntry.onclick = () => {
+  const menu = panel('Trust Your Eyes · CO-OP');
+  const saved = loadTrustRound(true);
+  if (saved) button(menu, 'Fortsetzen', () => startTrustVersus(saved.skills, true, saved));
+  button(menu, 'Spielen', () => startTrustVersus(['focus', 'focus'], true));
+};
+function startTrustVersus(skills, coop = false, saved = null) {
+  if (!saved && (pendingTrustRounds.get(coop) || hasCheckpoint(trustSaveKey(coop))) && !confirm(tr('Pausierte Runde ersetzen?'))) return;
+  const rules = rulesFor(saved ? normalizeConfig(saved.config, 2) : cfg);
+  const backdropImage = makeMatchBackdrop(rules);
+  const host = panel('Trust Your Eyes · ' + (coop ? 'CO-OP' : 'Versus'));
+  let lives = saved?.lives ?? 3;
+  const scores = saved?.scores ?? [0,0];
+  const root = document.createElement('div'); host.append(root);
+  const status = document.createElement('p'); root.append(status);
+  const layout = document.createElement('div'); layout.className = 'match-columns'; root.append(layout);
+  const factor = rules.factor;
+  const players = skills.map((skill,i)=>({x:180,y:180,skill,readyAt:0,next:1,nextTrick:8/factor,reverse:false,swap:false,alive:true,invulnerableUntil:0,...saved?.players?.[i],keys:new Set()}));
+  let recorded = false;
+  function recordMatch() {
+    if (recorded) return; recorded = true;
+    writeMatchResult({
+      id: 2, type: coop ? 'coop' : 'versus', difficulty: rules.difficulty, variant: rules.variant,
+      custom: rules.custom, rules: rulesSignature(rules), skills, time: clock,
+      score: coop ? scores[0] + scores[1] : clock,
+      outcome: coop ? 'loss' : players.every(p => !p.alive) ? 'draw' : players[0].alive ? 'p1' : 'p2'
+    });
+  }
+  const boards = saved?.boards ?? [[], []], sticks = [[0, 0], [0, 0]];
+  let clock = saved?.clock ?? 0, countdown = 3, paused = false, finished = false, lastSaved = clock;
+  const active = () => !paused && !finished && countdown <= 0;
+  function resetLocalInputs() {
+    players.forEach(p => p.keys.clear());
+    sticks.forEach(stick => stick.fill(0));
+  }
+  const keySets = [['KeyA','KeyD','KeyW','KeyS'],['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']];
+  function use(i) { if (!active() || !players[i].alive) return; const p=players[i]; if(p.skill==='focus') activateFocus(p,boards[i],clock); else activateConfusion(p,i,1-i,clock,boards,factor); }
+  const views=players.map((p,i)=>{
+    const cell=document.createElement('div'); cell.style.minWidth='0'; layout.append(cell);
+    const title=document.createElement('div'); title.textContent=`P${i+1}`; cell.append(title);
+    const canvas=document.createElement('canvas'); canvas.width=canvas.height=360; canvas.style.cssText='display:block;width:100%;height:auto;max-height:48dvh;object-fit:contain'; cell.append(canvas);
+    const resetControl = appendLocalControls(cell, rules, p.keys, sticks[i], active);
+    const skillButton=button(cell,skillNames[p.skill],()=>use(i)); skillButton.style.cssText='width:100%;min-width:0;overflow-wrap:anywhere';
+    const intel = document.createElement('canvas');
+    intel.width = intel.height = 360;
+    intel.style.cssText = 'display:block;width:100%;height:auto;max-height:22dvh;object-fit:contain';
+    const intelLabel = document.createElement('div');
+    intelLabel.textContent = `${tr('Attrappe')} → P${2-i}`;
+    intelLabel.hidden = intel.hidden = coop || p.skill !== 'confusion';
+    cell.append(intelLabel, intel);
+    return {g:canvas.getContext('2d'),skillButton,intel: intel.getContext('2d'), resetControl};
+  });
+  const timer = makeLocalClock((dt) => {
+    if (!root.isConnected || host.hidden || $('game').hidden) { checkpoint(); cleanup(); return false; }
+    if (paused || finished) return false;
+    if (countdown > 0) countdown = Math.max(0, countdown - dt);
+    else step(dt);
+    if (clock - lastSaved >= 5) checkpoint();
+    return !finished;
+  }, () => { if (root.isConnected && !host.hidden) render(); });
+  function setPaused(value) {
+    if (finished) return;
+    paused = value;
+    resetLocalInputs();
+    views.forEach(view => view.resetControl());
+    pauseButton.textContent = tr(paused ? 'Fortsetzen' : 'Pause');
+    if (paused) {
+      timer.stop();
+      checkpoint();
+      render();
+    } else timer.play();
+  }
+  const pauseButton = button(root, 'Pause', () => setPaused(!paused));
+  function checkpoint() {
+    lastSaved = clock;
+    const key = trustSaveKey(coop);
+    const value = finished ? null : {
+      skills, lives, scores, players: players.map(({keys, ...player}) => player),
+      boards, clock, config: rules
+    };
+    try {
+      if (value) localStorage.setItem(key, JSON.stringify(value));
+      else localStorage.removeItem(key);
+      pendingTrustRounds.delete(coop);
+    } catch {
+      pendingTrustRounds.set(coop, value);
+      warnCheckpoint();
+    }
+  }
+  function leave() {
+    const wasPaused = paused;
+    setPaused(true);
+    if (!finished && !confirm(tr('Runde pausieren und zum Spielmenü zurückkehren?'))) {
+      if (!wasPaused && !document.hidden) setPaused(false);
+      return;
+    }
+    checkpoint();
+    cleanup();
+    screen('sub');
+  }
+  const previousBack = $('back').onclick;
+  $('back').onclick = leave;
+  button(root, 'Spielmenü', leave);
+  function key(e, down) {
+    if (!root.isConnected || host.hidden || ['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)) return;
+    for (let i = 0; i < 2; i++) {
+      const index = keySets[i].indexOf(e.code);
+      if (index < 0) continue;
+      e.preventDefault();
+      if (down && active()) players[i].keys.add('k' + index);
+      else players[i].keys.delete('k' + index);
+    }
+    if (down && !e.repeat) {
+      if (e.code === 'KeyE') use(0);
+      if (e.code === 'ShiftRight') use(1);
+    }
+  }
+  const kd = e => key(e, true), ku = e => key(e, false), blur = () => setPaused(true);
+  addEventListener('keydown', kd);
+  addEventListener('keyup', ku);
+  addEventListener('blur', blur);
+  const onHide = () => { if (document.hidden) blur(); };
+  document.addEventListener('visibilitychange', onHide);
+  addEventListener('pagehide', checkpoint);
+  function cleanup() {
+    timer.stop();
+    removeEventListener('keydown', kd);
+    removeEventListener('keyup', ku);
+    removeEventListener('blur', blur);
+    document.removeEventListener('visibilitychange', onHide);
+    removeEventListener('pagehide', checkpoint);
+    if ($('back').onclick === leave) $('back').onclick = previousBack;
+  }
+  function step(dt){
+    clock+=dt;
+    players.forEach((p,i)=>{
+      const [x, y] = localDirection(p.keys, sticks[i]);
+      const oldX=p.x,oldY=p.y,sign=p.reverse?-1:1;
+      move(p,sign*x,sign*y,dt,rules.speed);
+      const moved=p.x!==oldX||p.y!==oldY;
+      if(clock>=p.nextTrick){
+        if(rules.reverse&&(rules.custom||['Reverse','Chaos'].includes(rules.variant)))p.reverse=!p.reverse;
+        if(rules.swap&&(rules.custom||['Illusion','Chaos'].includes(rules.variant)))p.swap=!p.swap;
+        p.nextTrick=clock+8/factor;
+      }
+      if(clock>=p.next){
+        const horizontal=Math.random()<.5,side=Math.random()<.5;
+        const rule=['Don’t Move','Keep Moving','Chaos'].includes(rules.variant)&&!boards[i].some(h=>h.kind==='rule')&&Math.random()<.5;
+        boards[i].push({kind:rule?'rule':'moving',horizontal,lane:Math.max(24,Math.min(336,(horizontal?p.y:p.x)+(Math.random()-.5)*90)),side,still:rules.variant==='Don’t Move'||(rules.variant==='Chaos'&&side),fake:!rule&&rules.fake&&Math.random()<.35,born:clock,speed:100*factor});
+        p.next=clock+Math.max(.7,2.8/factor-clock*.02)*({Niedrig:1.4,Mittel:1,Hoch:.7}[rules.frequency]||1);
+      }
+      for(const h of boards[i]){
+        if(h.born>clock)continue;
+        const age=clock-h.born,elapsed=Math.max(0,age-.85);h.active=age>.85;
+        if(h.kind==='rule'){
+          if(clock>=p.invulnerableUntil&&h.active&&moved===h.still)p.alive=false;
+          h.done=elapsed>.4;continue;
+        }
+        const pos=h.active?(h.side?380-elapsed*h.speed:-20+elapsed*h.speed):(h.side?345:15);
+        h.drawX=h.horizontal?pos:h.lane;h.drawY=h.horizontal?h.lane:pos;h.done=elapsed*h.speed>400;
+        if(clock>=p.invulnerableUntil&&h.active&&!h.fake&&Math.hypot(p.x-h.drawX,p.y-h.drawY)<20)p.alive=false;
+      }
+      boards[i]=boards[i].filter(h=>!h.done);
+    });
+    if(coop){
+      players.forEach((p,i)=>{scores[i]+=dt;if(!p.alive&&lives>0){lives--;if(lives>0){p.x=180;p.y=180;p.alive=true;p.invulnerableUntil=clock+2;p.keys.clear();}}});
+      if(lives===0){finished=true;recordMatch();checkpoint();}
+    } else if(players.some(p=>!p.alive)){finished=true;recordMatch();checkpoint();}
+  }
+  function render(){
+    status.textContent=coop ? (finished?tr('Game Over')+' · ':paused?tr('Pause')+' · ':countdown>0?Math.ceil(countdown)+' · ':'')+'♥ '+lives+' · '+tr('Punkte')+' '+Math.floor(scores[0]+scores[1]) : finished?(players.every(p=>!p.alive)?tr('Unentschieden'):tr('{player} gewinnt').replace('{player}', players[0].alive ? 'P1' : 'P2')):paused?tr('Pause'):countdown>0?String(Math.ceil(countdown)):clock.toFixed(1)+' s';
+    views.forEach(({g,skillButton,intel},i)=>{g.drawImage(backdropImage, 0, 0);for(const h of boards[i]){if(h.born>clock || (h.kind === 'moving' && (!Number.isFinite(h.drawX) || !Number.isFinite(h.drawY))))continue;g.save();g.strokeStyle=g.fillStyle=players[i].swap?'#65baff':'#ff6978';g.globalAlpha=h.active?1:.45;if (rules.illusion && !rules.reduced && h.active) { g.shadowBlur = 8; g.shadowColor = players[i].swap ? '#ff6978' : '#65baff'; } if(h.kind==='rule'){g.fillStyle='white';g.font='bold 18px system-ui';g.textAlign='center';g.fillText(tr(h.still?'STOPP!':'BEWEGEN!'),180,40);g.restore();continue;}const fake=hazardLooksFake(h,i);g.beginPath();g.arc(h.drawX,h.drawY,13,0,Math.PI*2);if(fake||!h.active){g.setLineDash([6,5]);g.stroke();}else g.fill();g.restore();}g.save();if(coop&&clock<players[i].invulnerableUntil)g.globalAlpha=.5;character(g,players[i].x,players[i].y,rules,7,i);g.restore();g.fillStyle='white';g.font='12px system-ui';g.fillText(`P${i+1}`,players[i].x+9,players[i].y-9);if(!coop && players[i].skill==='confusion'){
+      intel.drawImage(backdropImage, 0, 0);
+      for(const h of boards[1-i]){
+        if(h.confusionOwner!==i||!hazardLooksFake(h,i)||h.born>clock||!Number.isFinite(h.drawX)||!Number.isFinite(h.drawY))continue;
+        intel.save();intel.strokeStyle=intel.fillStyle='#65baff';intel.lineWidth=3;intel.setLineDash([4,3]);intel.beginPath();intel.arc(h.drawX,h.drawY,13,0,Math.PI*2);intel.stroke();intel.font='bold 18px system-ui';intel.textAlign='center';intel.fillText(tr('Attrappe'),Math.max(28,Math.min(332,h.drawX)),Math.max(20,h.drawY-16));intel.restore();
+      }
+    }const p=players[i],remaining=Math.max(0,p.readyAt-clock);updateSkillControl(skillButton, tr(skillNames[p.skill])+(p.used?' · —':remaining>0?' · '+Math.ceil(remaining)+' s':''),
+      Boolean(paused || finished || countdown > 0 || p.used || remaining > 0 ||
+        (p.skill === 'focus' && !boards[i].some(h => h.born <= clock))));});
+  }
+  checkpoint();
+  render();
+  timer.play();
+}
+
+// Local shared-board co-op: independent inputs, shared lives and simulation clock.
+const sharedCoopEntry = document.createElement('button');
+sharedCoopEntry.textContent = 'CO-OP · ' + tr('Skill-Modus');
+$('skillPlay').after(sharedCoopEntry);
+function syncSharedCoopEntry(){sharedCoopEntry.hidden = ![0,1].includes(mode) || $('sub').hidden;}
+new MutationObserver(syncSharedCoopEntry).observe($('sub'),{attributes:true,attributeFilter:['hidden']});
+syncSharedCoopEntry();
+window.addEventListener('arcadelanguagechange', () => {
+  trustVersusEntry.textContent = 'Versus · ' + tr('Skill-Modus');
+  trustCoopEntry.textContent = sharedCoopEntry.textContent = 'CO-OP · ' + tr('Skill-Modus');
+});
+sharedCoopEntry.onclick = () => {
+  const gameMode=mode, menu=panel(gameMode===0?'Last Pixel Standing · CO-OP':'Escape Your Shadow · CO-OP');
+  const saved = sharedCoopRound(gameMode);
+  if(saved) button(menu,'Fortsetzen',()=>startSharedCoop(gameMode,saved.skills,saved));
+  const choices=[0,1].map(i=>{const label=document.createElement('label');label.textContent=`P${i+1} · ${tr('Skill')} `;const select=document.createElement('select');for(const skill of gameMode===0?['safeZone','jump',...(cfg.variant==='Endless'?[]:['swapEnemy'])]:['freeze','erase','reverse','reveal']){const option=document.createElement('option');option.value=skill;option.textContent=tr(skillNames[skill]);select.append(option);}label.append(select);menu.append(label);return select;});
+  button(menu,'Spielen',()=>startSharedCoop(gameMode,choices.map(s=>s.value)));
+};
+const sharedCoopStorage = 'miniArcade.sharedCoop.v1';
+const sharedCoopRounds = new Map();
+function validSharedRound(round, id) {
+  const team = round?.team;
+  const size = round?.size ?? 12;
+  const allowedSkills = soloSkills[id];
+  const life = v => Number.isInteger(v) && v > 0 && v <= 3;
+  return validRules(round?.config, id) && [8, 12, 16].includes(size)
+    && validClock(round.clock) && validClock(round.nextDrop)
+    && pair(round.skills, skill => allowedSkills.includes(skill))
+    && team && life(team.lives) && pair(team.players, onBoard) && pair(team.scores, validClock)
+    && pair(team.skills, state => state && allowedSkills.includes(state.skill) && validClock(state.readyAt))
+    && pair(team.invulnerableUntil, validClock) && pair(team.readyAt, validClock)
+    && pair(team.trails, validTrail) && pair(team.nextShadows, validClock)
+    && (!team.pull || ([0, 1].includes(team.pull.actor) && team.pull.target === 1 - team.pull.actor
+      && validClock(team.pull.until)))
+    && matchList(round.shadows, validShadow, 10)
+    && matchList(round.cells, cell => cell && [0, 1, 2].includes(cell.state) && validClock(cell.until), 256)
+    && round.cells.length === size * size
+    && (round.hazards === undefined || matchList(round.hazards, validHazard, 1000))
+    && (round.arenaBots === undefined || matchList(round.arenaBots, bot => onBoard(bot) && Number.isFinite(bot.dir), 30));
+}
+const legacySharedRounds = new Map();
+try {
+  for (const [id, round] of JSON.parse(localStorage.getItem(sharedCoopStorage) || '[]', (_, value) => value === '__infinity__' ? Number.MAX_SAFE_INTEGER : value)) {
+    if ([0, 1].includes(id) && validSharedRound(round, id)) legacySharedRounds.set(id, round);
+  }
+} catch {}
+function sharedCoopRound(id) {
+  try {
+    const raw = localStorage.getItem(sharedCoopStorage + '.' + id);
+    if (raw === 'null') return null;
+    if (raw !== null) {
+      const round = JSON.parse(raw);
+      if (validSharedRound(round, id)) return round;
+      throw Error('Invalid checkpoint');
+    }
+  } catch { reportCheckpointError(); }
+  return sharedCoopRounds.get(id) ?? legacySharedRounds.get(id);
+}
+
+function startSharedCoop(gameMode,skills,saved=null){
+  if (!saved && (sharedCoopRound(gameMode) || hasCheckpoint(sharedCoopStorage + '.' + gameMode)) &&
+      !confirm(tr('Pausierte Runde ersetzen?'))) return;
+  const rules = rulesFor(saved ? normalizeConfig(saved.config, gameMode) : cfg);
+  const backdropImage = makeMatchBackdrop(rules);
+  const host=panel(gameMode===0?'Last Pixel Standing · CO-OP':'Escape Your Shadow · CO-OP');
+  const root=document.createElement('div');host.append(root);
+  const status=document.createElement('p');root.append(status);
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=360;canvas.style.cssText='display:block;width:100%;height:auto;max-height:52dvh;object-fit:contain;margin:auto';root.append(canvas);
+  const g=canvas.getContext('2d'), difficulty=difficulties.indexOf(rules.difficulty), factor=rules.factor;
+  const team=saved?.team??createLocalTeam(skills,difficulty), shadows=saved?.shadows??[], cells=saved?.cells??[];
+  const size = saved ? (saved.size ?? 12) : rules.arena, unit = 360 / size;
+  if(!saved) for(let i=0;i<size*size;i++)cells.push({state:0,until:0});
+  const variant=rules.variant, hazards=saved?.hazards??[];
+  const darkness = document.createElement('canvas');
+  darkness.width = darkness.height = 360;
+  let nextHazard=saved?.nextHazard??2;
+  const arenaBots = saved?.arenaBots ?? (gameMode===0 && variant!=='Endless' ? Array.from({length:Math.max(1,Math.min(30,rules.bots))},(_,i)=>({x:35+(i%5)*70,y:i%2?35:325,dir:rand(6.28),turn:0,ally:variant==='Teams'&&i%3===0})) : []);
+  let won=false;
+  const at=p=>cells[Math.floor(p.y/unit)*size+Math.floor(p.x/unit)];
+  const keys=[new Set(),new Set()], heading=saved?.heading??[[0,-1],[0,-1]], codes=[['KeyA','KeyD','KeyW','KeyS'],['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']];
+  let clock=saved?.clock??0,countdown=3,paused=false,finished=false,nextDrop=saved?.nextDrop??1;
+  let lastSaved = clock;
+  const sticks = [[0, 0], [0, 0]];
+  const delay = rules.delay, cap = variant === 'Multiple Shadows' ? 5 : rules.shadowCount;
+  const controls=document.createElement('div');controls.className = 'match-columns';root.append(controls);
+  const active=()=>!paused&&!finished&&countdown<=0;
+  function use(i){if(active())activateTeamSkill(team,i,gameMode,clock,arenaBots,heading[i],size,shadows);}
+  function pull(i){if(active()&&gameMode===0)beginTeamPull(team,i,clock,team.pullCooldown);}
+  const buttons = team.players.map((player, i) => {
+    const cell = document.createElement('div');
+    cell.style.minWidth = '0';
+    controls.append(cell);
+    const label = document.createElement('div');
+    label.textContent = 'P' + (i + 1);
+    cell.append(label);
+    const resetControl = appendLocalControls(cell, rules, keys[i], sticks[i], active);
+    const skill = button(cell, skillNames[skills[i]], () => use(i));
+    const pb = gameMode === 0 ? button(cell, 'Pull', () => pull(i)) : null;
+    return { skill, pb, resetControl };
+  });
+  const timer = makeLocalClock((dt) => {
+    if (!root.isConnected || host.hidden || $('game').hidden) { checkpoint(); cleanup(); return false; }
+    if (paused || finished) return false;
+    if (countdown > 0) countdown = Math.max(0, countdown - dt);
+    else step(dt);
+    if (clock - lastSaved >= 5) checkpoint();
+    return !finished;
+  }, () => { if (root.isConnected && !host.hidden) render(); });
+  function setPaused(value) {
+    if (finished) return;
+    paused = value;
+    keys.forEach(key => key.clear());
+    sticks.forEach(stick => stick.fill(0));
+    buttons.forEach(controls => controls.resetControl());
+    pause.textContent = tr(paused ? 'Fortsetzen' : 'Pause');
+    if (paused) {
+      timer.stop();
+      checkpoint();
+      render();
+    } else timer.play();
+  }
+  const pause = button(root, 'Pause', () => setPaused(!paused));
+  function checkpoint() {
+    lastSaved = clock;
+    const value = finished ? null : {
+      skills, team, shadows, cells, size, clock, nextDrop, hazards, nextHazard, arenaBots,
+      heading, config: rules
+    };
+    if (value) sharedCoopRounds.set(gameMode, value);
+    else {
+      sharedCoopRounds.delete(gameMode);
+      legacySharedRounds.delete(gameMode);
+    }
+    try { localStorage.setItem(sharedCoopStorage + '.' + gameMode, JSON.stringify(value)); }
+    catch { warnCheckpoint(); }
+  }
+  function leave() {
+    const wasPaused = paused;
+    setPaused(true);
+    if (!finished && !confirm(tr('Runde pausieren und zum Spielmenü zurückkehren?'))) {
+      if (!wasPaused && !document.hidden) setPaused(false);
+      return;
+    }
+    checkpoint();
+    cleanup();
+    screen('sub');
+  }
+  const previousBack = $('back').onclick;
+  $('back').onclick = leave;
+  button(root, 'Spielmenü', leave);
+  function key(e, down) {
+    if (!root.isConnected || host.hidden || ['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)) return;
+    for (let i = 0; i < 2; i++) {
+      const index = codes[i].indexOf(e.code);
+      if (index < 0) continue;
+      e.preventDefault();
+      if (down && active()) keys[i].add('k' + index);
+      else keys[i].delete('k' + index);
+    }
+    if (!down || e.repeat) return;
+    if (e.code === 'KeyE') use(0);
+    if (e.code === 'ShiftRight') use(1);
+    if (active() && gameMode === 0 && (e.code === 'KeyQ' || e.code === 'Enter')) {
+      e.preventDefault();
+      pull(e.code === 'KeyQ' ? 0 : 1);
+    }
+  }
+  const kd = e => key(e, true), ku = e => key(e, false), blur = () => setPaused(true);
+  addEventListener('keydown', kd);
+  addEventListener('keyup', ku);
+  addEventListener('blur', blur);
+  const onHide = () => { if (document.hidden) blur(); };
+  addEventListener('pagehide', checkpoint);
+  document.addEventListener('visibilitychange', onHide);
+  function cleanup() {
+    removeEventListener('pagehide', checkpoint);
+    document.removeEventListener('visibilitychange', onHide);
+    timer.stop();
+    removeEventListener('keydown', kd);
+    removeEventListener('keyup', ku);
+    removeEventListener('blur', blur);
+    if ($('back').onclick === leave) $('back').onclick = previousBack;
+  }
+  function respawn(i){if(gameMode===0){const safe=cells.map((c,j)=>({c,j})).filter(v=>v.c.state===0);if(safe.length){const j=safe[Math.floor(Math.random()*safe.length)].j;return{x:(j%size+.5)*unit,y:(Math.floor(j/size)+.5)*unit};}}return{x:i?215:145,y:180};}
+  function step(dt){clock+=dt;team.players.forEach((p,i)=>{if(teamPullProtected(team,i))return;const [x,y]=localDirection(keys[i],sticks[i]);if(x||y)heading[i]=[x,y];move(p,x,y,dt,rules.speed);});const protectedIndex=team.pull?.target;advanceTeamPull(team,team.players,clock,dt);
+    let hits;if(gameMode===0){if(clock>=nextDrop){const safe=cells.filter(c=>c.state===0);if(!safe.length){if(variant==='Endless')cells.forEach(c=>c.state=0);}else{
+      const density = variant === 'Chaos' ? .035 : variant === 'Hardcore' ? .028 : .014;
+      const count = Math.max(variant === 'Chaos' || variant === 'Hardcore' ? 2 : 1, Math.round(size * size * density));
+      for(let n=0;n<count&&safe.length;n++){const c=safe.splice(Math.floor(Math.random()*safe.length),1)[0];c.state=rules.warning?1:2;c.until=clock+1.2/factor;}}nextDrop=clock+Math.max(.3,1.2/factor-clock/120);}cells.forEach(c=>{if(c.state===1&&clock>=c.until)c.state=2;});for(const bot of arenaBots){
+      if(clock>=bot.turn||at(bot).state!==0){const safe=evasiveAngles.filter(a=>at({x:Math.max(7,Math.min(353,bot.x+Math.cos(a)*22)),y:Math.max(7,Math.min(353,bot.y+Math.sin(a)*22))}).state===0);bot.dir=safe.length&&rand(1)<Math.min(.95,.65*factor)?safe[Math.floor(rand(safe.length))]:rand(6.28);bot.turn=clock+.25+rand(.65);}
+      move(bot,Math.cos(bot.dir),Math.sin(bot.dir),dt,85*factor);
+    }
+    for(let j=arenaBots.length-1;j>=0;j--)if(at(arenaBots[j]).state===2)arenaBots.splice(j,1);
+    hits=team.players.map(p=>at(p).state===2&&!team.skills.some(s=>arenaProtected(p,s,clock)));}else {
+      hits=updateTeamShadows(team,shadows,clock,delay,cap);
+      const kinds = rules.custom ? [
+        ...(rules.laser ? ['laser'] : []), ...(rules.obstacles ? ['moving'] : []),
+        ...(rules.zones ? ['zone'] : [])
+      ] : variant === 'Laser Escape' ? ['laser'] : variant === 'Chaos' ? ['laser','moving','zone'] : [];
+      if(kinds.length&&clock>=nextHazard){const p=team.players[Math.floor(Math.random()*2)],horizontal=Math.random()<.5;hazards.push({kind:kinds[Math.floor(Math.random()*kinds.length)],horizontal,lane:horizontal?p.y:p.x,x:p.x,y:p.y,side:Math.random()<.5,born:clock});nextHazard=clock+Math.max(.7,2.8/factor-clock*.02);}
+      for(let j=hazards.length-1;j>=0;j--){const h=hazards[j],age=clock-h.born,e=Math.max(0,age-.85);h.active=age>.85;const pos=h.active?(h.side?380-e*100*factor:-20+e*100*factor):(h.side?345:15);h.drawX=h.horizontal?pos:h.lane;h.drawY=h.horizontal?h.lane:pos;
+        if(h.active)team.players.forEach((p,i)=>{hits[i]=hits[i]||(h.kind==='laser'?Math.abs((h.horizontal?p.y:p.x)-h.lane)<17:h.kind==='zone'?Math.hypot(p.x-h.x,p.y-h.y)<49:Math.hypot(p.x-h.drawX,p.y-h.drawY)<20);});
+        if(e>(h.kind==='laser'?.55:h.kind==='zone'?.8:4/factor))hazards.splice(j,1);
+      }
+    }
+    hits.forEach((hit,i)=>{if(hit&&i!==protectedIndex)teamLoseLife(team,i,clock,respawn(i));});team.scores=team.scores.map(s=>s+dt);won=gameMode===0&&variant!=='Endless'&&team.lives>0&&!arenaBots.some(b=>!b.ally);if(team.lives<=0||won){finished=true;checkpoint();writeMatchResult({id:gameMode,type:'coop',variant,difficulty:rules.difficulty,custom:rules.custom,rules:rulesSignature(rules),skills,time:clock,score:teamScore(team),outcome:won?'win':'loss'});}}
+  function render(){status.textContent=`${finished?(won?tr('Gewonnen'):tr('Game Over')):paused?tr('Pause'):countdown>0?Math.ceil(countdown):''} · ♥ ${team.lives} · ${Math.floor(teamScore(team))}`;g.drawImage(backdropImage,0,0);if(gameMode===0){cells.forEach((c,i)=>{if(c.state){g.fillStyle=c.state===1?'#e5a63a':'#b52b45';g.fillRect(i%size*unit,Math.floor(i/size)*unit,unit-1,unit-1);}});arenaBots.forEach(b=>{g.fillStyle=b.ally?'#65baff':'#ff6978';g.beginPath();g.arc(b.x,b.y,7,0,Math.PI*2);g.fill();});team.skills.forEach(s=>{if(s.zone&&clock<s.zone.until){g.fillStyle='#53ff9960';g.beginPath();g.arc(s.zone.x,s.zone.y,s.zone.radius,0,Math.PI*2);g.fill();}});}else shadows.forEach(s=>{const p=s.path[s.index];if(!p)return;g.fillStyle=rules.shadowColor;g.beginPath();g.arc(p.x,p.y,7,0,Math.PI*2);g.fill();if(clock<(team.skills[s.owner-1]?.revealUntil||0)){g.fillStyle='white';g.font='10px system-ui';g.fillText(`P${s.owner}`,p.x+8,p.y-8);}});if(gameMode===1){for(const h of hazards){g.save();g.fillStyle=g.strokeStyle='#ff6978';g.globalAlpha=h.active?1:.45;if(!h.active)g.setLineDash([6,5]);if(h.kind==='laser'){const r=h.horizontal?[0,h.lane-10,360,20]:[h.lane-10,0,20,360];if(h.active)g.fillRect(...r);else g.strokeRect(...r);}else{g.beginPath();g.arc(h.kind==='zone'?h.x:h.drawX,h.kind==='zone'?h.y:h.drawY,h.kind==='zone'?42:13,0,Math.PI*2);if(h.active)g.fill();else g.stroke();}g.restore();}if(variant==='Darkness'){const mask = darkness.getContext('2d');
+      mask.globalCompositeOperation = 'source-over';
+      mask.fillStyle = '#10131c';
+      mask.fillRect(0, 0, 360, 360);
+      mask.globalCompositeOperation = 'destination-out';
+      for (const player of team.players) {
+        mask.beginPath();
+        mask.arc(player.x, player.y, 95, 0, 2 * Math.PI);
+        mask.fill();
+      }
+      g.drawImage(darkness, 0, 0);}}team.players.forEach((p,i)=>{g.save();if(clock<team.invulnerableUntil[i])g.globalAlpha=.55;character(g,p.x,p.y,rules,7,i);g.restore();g.fillStyle='white';g.font='bold 12px system-ui';g.fillText(`P${i+1}`,p.x+9,p.y-9);const s=team.skills[i],remaining=Math.max(0,s.readyAt-clock),used=s.skill==='erase'&&remaining>1e6;updateSkillControl(buttons[i].skill, tr(skillNames[s.skill])+(used?' · —':remaining>0?' · '+Math.ceil(remaining)+' s':''),
+      !active() || remaining > 0 || teamPullProtected(team,i) ||
+      (s.skill === 'swapEnemy' && !arenaBots.some(bot => !bot.ally)) ||
+      (gameMode === 1 && s.skill !== 'reveal' && !shadows.some(shadow => shadow.owner === i + 1)));if(buttons[i].pb){const r=Math.max(0,team.readyAt[i]-clock);buttons[i].pb.disabled=!active()||!!team.pull||r>0;buttons[i].pb.textContent=tr('Pull')+(r>0?' · '+Math.ceil(r)+' s':'');}});}
+  checkpoint();
+  render();
+  timer.play();
+}

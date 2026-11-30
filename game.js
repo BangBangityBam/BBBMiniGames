@@ -475,13 +475,13 @@ function makeRow() {
     bg = pick();
     nextColor = n + 8 + Math.floor(Math.random() * 25);
   }
-  if (mode >= 2 && n >= nextCam && camouflage === 0) {
+  if (mode >= 2 && (variant !== 'training' || training.cam) && n >= nextCam && camouflage === 0) {
     camouflage = camLength(mode);
     nextCam = n + camouflage + 1 + Math.floor(Math.random() * 46);
   }
   let hidden = camouflage > 0;
   if (hidden) camouflage--;
-  let obstacle = n % 5 === 0;
+  let obstacle = n % (variant === 'training' ? training.gap : 5) === 0;
   if (obstacle) {
     let choices = Array.from({ length: cols }, (_, i) => i).filter((i) =>
       mode >= 3 ? i !== gap && i !== player : repeatGap < 2 || i !== gap
@@ -493,26 +493,15 @@ function makeRow() {
   return { gap: obstacle ? gap : -1, color: hidden ? cfg.color : bg, hidden };
 }
 function collision(p = player) {
-  return rows[0]?.gap >= 0 && rows[0].gap !== p;
-}
-function tone(freq, duration, volume) {
-  try {
-    audio ||= new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume().catch(() => {});
-    let o = audio.createOscillator(),
-      g = audio.createGain();
-    o.frequency.value = freq;
-    g.gain.value = volume * (cfg.soundVolume ?? 1);
-    o.connect(g);
-    g.connect(audio.destination);
-    o.start();
-    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + duration);
-    o.onended = () => {
-      o.disconnect();
-      g.disconnect();
-    };
-    o.stop(audio.currentTime + duration);
-  } catch {}
+  const hit = rows[0]?.gap >= 0 && rows[0].gap !== p;
+  if (!hit || variant !== 'skill-shield') return hit;
+  if (pixelSkill.protectedRow === rows[0]) return false;
+  if (pixelSkill.armed) {
+    pixelSkill.armed = false;
+    pixelSkill.protectedRow = rows[0];
+    return false;
+  }
+  return true;
 }
 const extra = [
   'Controls|Tap left|Tap right|One cell per tap|Play|Are you sure?|Return to the main menu?|Cancel',
@@ -658,7 +647,11 @@ function togglePause() {
   if (!active) return;
   paused = !paused;
   syncRotationPrivacy();
-  if (paused) stopMusic();
+  cancelAnimationFrame(raf);
+  if (paused) {
+    stopMusic();
+    draw();
+  } else raf = requestAnimationFrame(frame);
   document.querySelector('#pause').textContent = paused ? '▶' : 'Ⅱ';
   last = 0;
 }
@@ -717,7 +710,7 @@ function frame(now) {
       finishRun(false);
       return;
     }
-    offset += dt * speed(score);
+    offset += (variant === 'skill-freeze' && runSeconds < pixelSkill.freezeUntil ? 0 : dt) * speed(score);
     while (offset >= 1) {
       offset--;
       rows.shift();
@@ -752,7 +745,7 @@ document.addEventListener('keydown', (e) => {
     else if (!e.repeat) move(e.key === 'ArrowLeft' ? -1 : 1);
   }
 });
-const VERSION = '2.3.32';
+const VERSION = '2.3.35';
 
 // Web Audio and sound effects
 const musicNodes = new Set();
@@ -1700,6 +1693,7 @@ function activateSkin() {
     return;
   }
   skinCache = null;
+  try { localStorage.setItem('miniArcade.avatar.0', skinImage(oldSkin(), cfg.color)); } catch {}
   show('characters');
 }
 function isSelected() {
@@ -1736,7 +1730,7 @@ function updateAvatar(p) {
     previewType = null;
     a.innerHTML = cfg.randomSkin
       ? `<svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30" style="display:block"><g stroke="#252525" stroke-width="1" stroke-linejoin="round"><path d="M2 8 15 2 28 8 15 14Z" fill="#fff"/><path d="M2 8 15 14 15 28 2 21Z" fill="#dedede"/><path d="M15 14 28 8 28 21 15 28Z" fill="#a5a5a5"/></g><g fill="#252525"><ellipse cx="15" cy="8" rx="2" ry="1.1"/><ellipse cx="6" cy="13" rx="1.35" ry="1.7" transform="rotate(-25 6 13)"/><ellipse cx="11" cy="22" rx="1.35" ry="1.7" transform="rotate(-25 11 22)"/><ellipse cx="19" cy="16" rx="1.35" ry="1.7" transform="rotate(25 19 16)"/><ellipse cx="21.5" cy="18" rx="1.35" ry="1.7" transform="rotate(25 21.5 18)"/><ellipse cx="24" cy="20" rx="1.35" ry="1.7" transform="rotate(25 24 20)"/></g></svg>`
-      : `<img alt="" src="${skinImage(selectedSkin(), cfg.color)}" style="width:30px;height:30px;image-rendering:pixelated">`;
+      : `<img alt="" src="${skinImage(oldSkin(), cfg.color)}" style="width:30px;height:30px;image-rendering:pixelated">`;
     a.setAttribute(
       'aria-label',
       cfg.randomSkin ? L('Zufallscharakter', 'Random character') : characterLabel()
@@ -2879,9 +2873,10 @@ const local14 = {
   ]
 };
 function L(de, en) {
-  return cfg.lang === 6
-    ? de
-    : local14[en]?.[[1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13].indexOf(cfg.lang)] || en;
+  if (cfg.lang === 6) return de;
+  const legacy = local14[en]?.[[1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13].indexOf(cfg.lang)];
+  const common = window.arcadeUi.translate(de);
+  return legacy || (common !== de ? common : en);
 }
 function vibrate(ms) {
   if (!cfg.vibration || cfg.vibrationScale29 === 0) return false;
@@ -2906,11 +2901,19 @@ function testVibration28() {
           : L('Browser hat Vibration nicht bestätigt.', 'Browser did not confirm vibration.');
 }
 function extraBestLabel(k) {
+  const versus = /^versus-(normal|rotation|reverse|time30|time60|time120)(?:-skills-(none|shield|freeze)-(none|shield|freeze))?-(p1|p2|draw|best)$/.exec(k);
+  if (versus) {
+    const labels = {p1: L('P1 Siege', 'P1 wins'), p2: L('P2 Siege', 'P2 wins'), draw: L('Unentschieden', 'Draws'), best: L('Bestpunktzahl', 'Best score')};
+    return 'VERSUS · ' + (versus[1] === 'normal' ? L('Klassisch', 'Classic') : extraBestLabel(versus[1])) + (versus[2] ? ' · '+versus[2]+'/'+versus[3] : '') + ' · ' + labels[versus[4]];
+  }
   if (k.startsWith('coop-'))
     return (
       'CO-OP · ' +
       (k.slice(5) === 'normal' ? L('Klassisch', 'Classic') : extraBestLabel(k.slice(5)))
     );
+  if (k.includes('-skills-')) { const [kind,skills]=k.split('-skills-'); return extraBestLabel(kind)+' · '+skills.replace('-', '/'); }
+  if (k === 'skill-shield') return window.arcadeUi.translate('Schild');
+  if (k === 'skill-freeze') return window.arcadeUi.translate('Freeze');
   if (k === 'rotation') return 'Random Rotation';
   if (k === 'reverse') return L('Umkehrmodus', 'Reverse');
   if (/^time(30|60|120)$/.test(k)) return L('Zeitmodus', 'Time mode') + ' · ' + k.slice(4) + 's';
@@ -3089,7 +3092,8 @@ function backup() {
   const run = readRun22();
   downloadBackup39({
     format: 'pixelrush-backup',
-    version: 2,
+    version: 3,
+    extras: Object.fromEntries(pixelPortableEntries()),
     data: packProgress36({ ...settings, designs: designs || [] }),
     run: run
       ? JSON.stringify(
@@ -3199,27 +3203,29 @@ function validatedBackup39(d) {
     packProgress36({ ...d, designs: undefined, designs23: packDesigns23(designs) })
   );
 }
-function applyRestore39(raw, clearQuarantine) {
-  const before = storedPair39();
-  const set = (key, value) =>
-    value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value);
-  localStorage.setItem(
-    'pixelRush.beforeRestore38',
-    JSON.stringify({ format: 'pixelrush-recovery', version: 1, raw: before })
-  );
-  try {
-    for (const [key, value] of Object.entries(raw)) set(key, value);
-  } catch (error) {
-    for (const [key, value] of Object.entries(before)) {
-      try {
-        if (localStorage.getItem(key) !== value) set(key, value);
-      } catch {}
+async function applyRestore39(raw, clearQuarantine) {
+  const restore = () => {
+    const before = Object.fromEntries(Object.keys(raw).map(key => [key,
+      localStorage.getItem(key) ?? (pixelPortableKey(key) ? sessionStorage.getItem(key) : null)
+    ]));
+    const updates = new Map(Object.entries(raw));
+    // Retain the pre-restore export as part of the same write operation.
+    updates.set('pixelRush.beforeRestore38', JSON.stringify({
+      format: 'pixelrush-recovery', version: 1, raw: before
+    }));
+    if (clearQuarantine) {
+      updates.set('pixelRush.ack37', null);
+      updates.set('pixelRush.ackData39', null);
     }
-    throw error;
-  }
-  if (clearQuarantine) {
-    for (const key of ['pixelRush.ack37', 'pixelRush.ackData39']) localStorage.removeItem(key);
-  }
+    window.arcadeUi.restoreEntries(updates, () => downloadBackup39({
+      format: 'pixelrush-recovery', version: 1, raw: before
+    }, 'pixelrush-before-restore.json'));
+    for (const [key] of updates) if (pixelPortableKey(key)) {
+      try { sessionStorage.removeItem(key); } catch {}
+    }
+  };
+  if (navigator.locks) await navigator.locks.request('miniArcade.restore', restore);
+  else restore();
   location.reload();
 }
 async function restore(file) {
@@ -3234,19 +3240,35 @@ async function restore(file) {
         pixelRushRun22: b.raw.pixelRushRun22 ?? null
       };
     } else {
-      if (b.format !== 'pixelrush-backup' || ![1, 2].includes(b.version))
+      if (b.format !== 'pixelrush-backup' || ![1, 2, 3].includes(b.version))
         throw Error('Invalid backup');
       raw = {
         pixelRush: validatedBackup39(b.data),
-        pixelRushRun22: b.version === 2 ? (b.run ?? null) : null
+        pixelRushRun22: b.version >= 2 ? (b.run ?? null) : localStorage.getItem('pixelRushRun22')
       };
+    }
+    if (b.version === 3 || b.format === 'pixelrush-recovery') {
+      const extras = b.version === 3 ? b.extras : b.raw;
+      if (b.version === 3 && (!extras || typeof extras !== 'object' || Array.isArray(extras))) throw Error('Invalid extras');
+      const entries = Object.entries(extras).filter(([key]) => pixelPortableKey(key));
+      if (b.version === 3 && entries.length !== Object.keys(extras).length) throw Error('Unknown extra');
+      for (const [key, value] of entries) validatePortablePixel(key, value);
+      if (b.version === 3) {
+        for (const [key] of pixelPortableEntries()) raw[key] = null;
+        raw['miniArcade.avatar.1'] ??= null;
+        raw['miniArcade.avatar.1.selection'] ??= null;
+      }
+      for (const [key, value] of entries) raw[key] = value;
+    }
+    if (b.version < 3 && !('miniArcade.avatar.1.selection' in raw)) {
+      raw['miniArcade.avatar.1.selection'] = null;
     }
     if (raw.pixelRushRun22 !== null && typeof raw.pixelRushRun22 !== 'string')
       throw Error('Invalid run');
     parseRun39(raw.pixelRushRun22);
     if (!(await recoveryPrompt39(recoveryText38[cfg.lang][0]))) return;
     try {
-      applyRestore39(raw, false);
+      await applyRestore39(raw, false);
     } catch {
       storageError();
     }
@@ -3333,17 +3355,13 @@ show = function (p) {
   if (p === 'choose' && variant !== 'normal')
     screen.insertAdjacentHTML(
       'afterbegin',
-      `<h2>${effective39() === 'time' ? timeLimit + 's' : effective39() === 'reverse' ? L('Umkehrmodus', 'Reverse') : effective39() === 'rotation' ? 'Random Rotation' : L('Training', 'Training')}</h2>`
+      `<h2>${effective39() === 'time' ? timeLimit + 's' : effective39() === 'reverse' ? L('Umkehrmodus', 'Reverse') : effective39() === 'rotation' ? 'Random Rotation' : variant.startsWith('skill-') ? window.arcadeUi.translate(variant === 'skill-shield' ? 'Schild' : 'Freeze') : L('Training', 'Training')}</h2>`
     );
   if (p === 'timeSetup')
     screen.innerHTML =
       [30, 60, 120]
         .map((n) => `<button onclick="timeLimit=${n};chooseVariant('time')">${n}s</button>`)
         .join('') + btn(6, "show('modes')");
-  if (p === 'trainingSetup')
-    screen.innerHTML =
-      `<h2>${L('Training', 'Training')}</h2><label>${L('Geschwindigkeit', 'Speed')} <input type=number min=1 max=30 step=.5 value=${training.speed} onchange="training.speed=Math.max(1,Math.min(30,+this.value||1))"></label><label>${L('Hindernisabstand', 'Obstacle spacing')} <input type=number min=2 max=20 value=${training.gap} onchange="training.gap=Math.max(2,Math.min(20,Math.round(+this.value||5)))"></label><label>${L('Tarnung', 'Camouflage')} <input type=checkbox ${training.cam ? 'checked' : ''} onchange="training.cam=this.checked"></label><button onclick="chooseVariant('training')">${t(0)}</button>` +
-      btn(6, "show('modes')");
   if (p === 'achievements') {
     unlocks();
     save();
@@ -9237,12 +9255,13 @@ function unpackReplay22(p) {
   });
 }
 function snapshot22(leaving = false) {
-  if (!active || page !== 'game' || (variant === 'training' && !leaving)) return;
+  if (!active || page !== 'game') return;
   const practice = variant === 'training';
   let raw;
   try {
     raw = JSON.stringify(
       seal36({
+        pixelSkill: { readyAt: pixelSkill.readyAt, armed: pixelSkill.armed, freezeUntil: pixelSkill.freezeUntil, protected: pixelSkill.protectedRow === rows[0] },
         passedObstacles,
         mode,
         variant,
@@ -9270,7 +9289,8 @@ function snapshot22(leaving = false) {
       })
     );
     if (practice) {
-      sessionStorage.setItem(trainingRoundKey, raw);
+      localStorage.setItem(trainingRoundKey, raw);
+      sessionStorage.removeItem(trainingRoundKey);
       fallbackTrainingRound = null;
     } else {
       localStorage.setItem(snapshotKey22, raw);
@@ -9305,7 +9325,7 @@ function validRun22(q) {
     q &&
     (q.passedObstacles === undefined || int(q.passedObstacles, 0, q.score)) &&
     int(q.mode, 0, 4) &&
-    ['normal', 'reverse', 'time', 'training', 'rotation'].includes(q.variant) &&
+    ['normal', 'reverse', 'time', 'training', 'rotation', 'skill-shield', 'skill-freeze'].includes(q.variant) &&
     (q.countdown === undefined || num(q.countdown, 0, 3)) &&
     (q.variant !== 'rotation' || validRotation(q.rotationState)) &&
     [30, 60, 120].includes(q.timeLimit) &&
@@ -9333,6 +9353,9 @@ function validRun22(q) {
     typeof q.runSkinSet === 'boolean' &&
     (!q.runSkinSet || skin(q.runSkin)) &&
     typeof q.recordFlash22 === 'boolean' &&
+    (q.pixelSkill === undefined || (q.pixelSkill && num(q.pixelSkill.readyAt) &&
+      num(q.pixelSkill.freezeUntil) && typeof q.pixelSkill.armed === 'boolean' &&
+      typeof q.pixelSkill.protected === 'boolean')) &&
     Array.isArray(q.replayFrames) &&
     q.replayFrames.length <= 2000 &&
     q.replayFrames.every(
@@ -9351,7 +9374,7 @@ function parseRun39(raw, allowMismatch = false) {
 function readRun22(practice = false) {
   try {
     const raw = practice
-      ? fallbackTrainingRound ?? sessionStorage.getItem(trainingRoundKey)
+      ? fallbackTrainingRound ?? localStorage.getItem(trainingRoundKey) ?? sessionStorage.getItem(trainingRoundKey)
       : fallbackSoloRound ?? localStorage.getItem(snapshotKey22);
     const round = parseRun39(raw, !practice && window.pr37Accepted === true);
     // A legacy solo slot may contain a training round from a previous release.
@@ -9364,6 +9387,7 @@ function clearRun22(practice = false) {
   if (practice) {
     fallbackTrainingRound = null;
     try {
+      localStorage.removeItem(trainingRoundKey);
       sessionStorage.removeItem(trainingRoundKey);
     } catch {}
     return;
@@ -9422,6 +9446,9 @@ function resume22(practice = false) {
     replayFrames,
     recordFlash22
   } = q);
+  if (variant.startsWith('skill-') && q.pixelSkill) {
+    pixelSkill = { ...q.pixelSkill, protectedRow: q.pixelSkill.protected ? rows[0] : null };
+  }
   passedObstacles = q.passedObstacles ?? Math.max(0, Math.floor((score - 1) / 5));
   if (q.countdown !== undefined) {
     countLeft = q.countdown;
@@ -9491,6 +9518,8 @@ togglePause = function () {
     document.querySelector('#countdown')?.remove();
     screen.insertAdjacentHTML('beforeend', '<div id=countdown>3</div>');
     countTick(3);
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(frame);
     document.querySelector('#pause').textContent = 'Ⅱ';
   } else {
     pause22();
@@ -9501,9 +9530,8 @@ let autoInterrupted22 = false;
 function autoPause22() {
   if (!active || page !== 'game') return;
   autoInterrupted22 = true;
-  if (paused) return;
-  pause22();
-  snapshot22();
+  if (!paused) pause22();
+  snapshot22(true);
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) autoPause22();
@@ -9863,13 +9891,14 @@ function resetData25(k) {
     return false;
   const changes =
     k === 'scores'
-      ? { best: [0, 0, 0, 0, 0], extraBest: {}, recordHistory28: [] }
+      ? { best: [0, 0, 0, 0, 0], extraBest: {}, recordHistory28: [], pixelScoreResetAt: Date.now() }
       : {
           extended28: null,
           rounds: [0, 0, 0, 0, 0],
           stats: Array.from({ length: 5 }, () => ({ time: 0, total: 0, finished: 0, longest: 0 })),
           totalFinished: 0,
-          totalObstacles: 0
+          totalObstacles: 0,
+          pixelStatsResetAt: Date.now()
         };
   const old = Object.fromEntries(Object.keys(changes).map((k) => [k, cfg[k]]));
   Object.assign(cfg, changes);
@@ -10948,7 +10977,7 @@ async function restoreEmergency38() {
       pixelRushRun22: raw.pixelRushRun22 ?? null
     };
     parseRun39(restored.pixelRushRun22);
-    if (await recoveryPrompt39(recoveryText38[cfg.lang][0])) applyRestore39(restored, true);
+    if (await recoveryPrompt39(recoveryText38[cfg.lang][0])) await applyRestore39(restored, true);
   } catch {
     await recoveryPrompt39(recoveryText38[cfg.lang][1], false);
   }
@@ -11051,9 +11080,11 @@ const showTraining39 = show;
 show = function (p) {
   showTraining39(p);
   if (p === 'trainingSetup') {
-    training = { speed: 3, gap: 5, cam: false, kind: 'normal' };
+    training = { speed: 3, gap: 5, cam: true, kind: 'normal' };
     screen.innerHTML =
       `<h2>${L('Training', 'Training')}</h2><label>${L('Startgeschwindigkeit', 'Starting speed')} <input type=number min=1 max=30 step=.5 value=3 onchange="training.speed=Math.max(1,Math.min(30,+this.value||1));this.value=training.speed"></label>` +
+      `<label>${window.arcadeUi.translate('Hindernisabstand')} <input type=number min=2 max=20 value=5 onchange="training.gap=Math.max(2,Math.min(20,Math.round(+this.value||5)));this.value=training.gap"></label>` +
+      `<label>${window.arcadeUi.translate('Tarnung')} <input type=checkbox checked onchange="training.cam=this.checked"></label>` +
       ['normal', 'rotation', 'reverse', 'time']
         .map((k, i) =>
           k === 'time'
@@ -11118,9 +11149,19 @@ draw = function () {
 var localMatch39 = null;
 const suspendedLocalMatches = new Map();
 const localRoundKey = (type) => 'pixelRushLocalRound.' + type;
+function rawLocalRound(type) {
+  try {
+    return suspendedLocalMatches.get(type) ?? localStorage.getItem(localRoundKey(type)) ??
+      sessionStorage.getItem(localRoundKey(type));
+  } catch { return suspendedLocalMatches.get(type) ?? null; }
+}
 function readLocalRound(type) {
   try {
-    const raw = suspendedLocalMatches.get(type) ?? sessionStorage.getItem(localRoundKey(type));
+    return parseLocalRound(type, rawLocalRound(type));
+  } catch { return null; }
+}
+function parseLocalRound(type, raw) {
+  try {
     if (!raw || raw.length > 100000) return null;
     const round = unseal36(JSON.parse(raw));
     if (
@@ -11132,12 +11173,23 @@ function readLocalRound(type) {
         Array.isArray(board.rows) &&
         board.rows.length >= 6 &&
         board.rows.length <= 14 &&
-        typeof board.skin === 'string' &&
-        Number.isFinite(board.offset)
+        /^(shared|solid|p[0-9]+|c[0-9]+)$/.test(board.skin) &&
+        Number.isInteger(board.player) && board.player >= 0 && board.player <= 6 &&
+        Number.isSafeInteger(board.score) && board.score >= 0 &&
+        Number.isFinite(board.offset) && board.offset >= 0 && board.offset <= 1 &&
+        typeof board.alive === 'boolean' &&
+        (board.skill === undefined || ['none','shield','freeze'].includes(board.skill)) &&
+        [board.readyAt, board.freezeUntil, board.shield].every(value =>
+          value === undefined || (Number.isFinite(value) && value >= 0)) &&
+        board.rows.every(row => row && Number.isInteger(row.gap) && row.gap >= -1 && row.gap <= 6
+          && /^#[0-9a-f]{6}$/i.test(row.color))
       ) ||
       !Array.isArray(round.skins) || round.skins.length !== 2 ||
-      !Number.isFinite(round.elapsed) ||
-      !Number.isFinite(round.count) ||
+      !round.skins.every(skin => typeof skin === 'string' && /^(shared|solid|p[0-9]+|c[0-9]+)$/.test(skin)) ||
+      !Number.isFinite(round.elapsed) || round.elapsed < 0 ||
+      !Number.isInteger(round.lives) || round.lives < 1 || round.lives > 3 ||
+      !Number.isFinite(round.nextRotation) || round.nextRotation < 0 ||
+      !Number.isFinite(round.count) || round.count < 0 || round.count > 1 ||
       !validRotation(round.rotation)
     )
       return null;
@@ -11147,19 +11199,22 @@ function readLocalRound(type) {
   }
 }
 function suspendLocalRound(match) {
+  if (!match || match.ended) return;
   const { type, kind, mode, skins, boards, lives, count, elapsed, rotation, nextRotation } = match;
   const raw = JSON.stringify(seal36({
     type, kind, mode, skins, lives, count, elapsed, rotation, nextRotation,
-    boards: boards.map(({ canvas, context, unit, ...board }) => board)
+    boards: boards.map(({ canvas, context, unit, sprite, sharedAvatar, sharedAvatarSource, ...board }) => board)
   }));
-  suspendedLocalMatches.set(type, raw);
   try {
-    sessionStorage.setItem(localRoundKey(type), raw);
-  } catch {}
+    localStorage.setItem(localRoundKey(type), raw);
+    suspendedLocalMatches.delete(type);
+    sessionStorage.removeItem(localRoundKey(type));
+  } catch { suspendedLocalMatches.set(type, raw); }
 }
 function clearLocalRound(type) {
   suspendedLocalMatches.delete(type);
   try {
+    localStorage.removeItem(localRoundKey(type));
     sessionStorage.removeItem(localRoundKey(type));
   } catch {}
 }
@@ -11178,10 +11233,22 @@ function addLocalContinueButtons(menu) {
     });
   }
 }
+// Refresh both shared avatars when returning from the central editor or another tab.
+let localAvatarSources39 = [];
+function refreshLocalAvatars39() {
+  try {
+    const first = localStorage.getItem('miniArcade.avatar.0') || skinImage(oldSkin(), cfg.color);
+    localAvatarSources39 = [first, localStorage.getItem('miniArcade.avatar.1') || first];
+  } catch {}
+}
+window.addEventListener('storage', e => { if (!e.key || e.key.startsWith('miniArcade.avatar.')) refreshLocalAvatars39(); });
+window.addEventListener('pageshow', refreshLocalAvatars39);
+window.addEventListener('focus', refreshLocalAvatars39);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLocalAvatars39(); });
 function localSetup39(type) {
   show('modes');
   screen.innerHTML =
-    `<h2>${type === 'coop' ? 'CO-OP' : 'VERSUS'}</h2><label>${L('Spielmodus', 'Game mode')} <select id=localKind39><option value=normal>${L('Klassisch', 'Classic')}</option><option value=rotation>Random Rotation</option><option value=reverse>${L('Umkehrmodus', 'Reverse')}</option>${[30, 60, 120].map((n) => `<option value=time${n}>${L('Zeitmodus', 'Time mode')} ${n}s</option>`).join('')}</select></label><label>${L('Schwierigkeit', 'Difficulty')} <select id=localDifficulty39>${[0, 1, 2, 3, 4].map((i) => `<option value=${i}>${t(i === 4 ? 24 : i === 3 ? 23 : i + 3)}</option>`).join('')}</select></label>${[0, 1].map((i) => `<label>${L('Spieler', 'Player')} ${i + 1} <select id=localSkin${i}><option value=solid>${L('Farbe', 'Color')}</option>${presets.map((d, j) => (allowedPreset(j) ? `<option value=p${j}>${esc(presetLabels15()[j])}</option>` : '')).join('')}${cfg.designs.map((d, j) => `<option value=c${j}>${esc(d.name || String(j + 1))}</option>`).join('')}</select></label>`).join('')}<button onclick="localStart39('${type}')">${ex(4)}</button>` +
+    `<h2>${type === 'coop' ? 'CO-OP' : 'VERSUS'}</h2><label>${L('Spielmodus', 'Game mode')} <select id=localKind39><option value=normal>${L('Klassisch', 'Classic')}</option><option value=rotation>Random Rotation</option><option value=reverse>${L('Umkehrmodus', 'Reverse')}</option>${[30, 60, 120].map((n) => `<option value=time${n}>${L('Zeitmodus', 'Time mode')} ${n}s</option>`).join('')}</select></label><label>${L('Schwierigkeit', 'Difficulty')} <select id=localDifficulty39>${[0, 1, 2, 3, 4].map((i) => `<option value=${i}>${t(i === 4 ? 24 : i === 3 ? 23 : i + 3)}</option>`).join('')}</select></label>${[0, 1].map((i) => `<label>${L('Spieler', 'Player')} ${i + 1} <select id=localSkin${i}><option value=shared>${L('Hauptmenü-Charakter', 'Main menu character')}</option><option value=solid>${L('Farbe', 'Color')}</option>${presets.map((d, j) => (allowedPreset(j) ? `<option value=p${j}>${esc(presetLabels15()[j])}</option>` : '')).join('')}${cfg.designs.map((d, j) => `<option value=c${j}>${esc(d.name || String(j + 1))}</option>`).join('')}</select></label>`).join('')}${[0,1].map(i=>`<label>P${i+1} · ${window.arcadeUi.translate('Skill')} <select id=localSkill${i}><option value=none>${window.arcadeUi.translate('Classic')}</option><option value=shield>${window.arcadeUi.translate('Schild')}</option><option value=freeze>${window.arcadeUi.translate('Freeze')}</option></select></label>`).join('')}<button onclick="localStart39('${type}')">${ex(4)}</button>` +
     btn(6, "show('modes')");
 }
 function localRow39(b, m) {
@@ -11223,6 +11290,7 @@ function localBoard39(skin) {
     score: 0,
     offset: 0,
     shield: 0,
+    skill: "none", readyAt: 0, armed: false, freezeUntil: 0, protectedRow: false,
     alive: true,
     rotation: newRotation()
   };
@@ -11230,6 +11298,7 @@ function localBoard39(skin) {
 
 // Local co-op and versus match lifecycle
 function localStart39(type, opts, saved = null) {
+  refreshLocalAvatars39();
   let k = opts?.kind || document.querySelector('#localKind39').value,
     m = opts?.mode ?? +document.querySelector('#localDifficulty39').value,
     skins = opts?.skins || [0, 1].map((i) => document.querySelector('#localSkin' + i).value);
@@ -11245,11 +11314,11 @@ function localStart39(type, opts, saved = null) {
   )
     return;
   if (
-    !saved && readLocalRound(type) &&
+    !saved && rawLocalRound(type) &&
     !confirm(window.arcadeUi.translate('Pausierte Runde ersetzen?'))
   )
     return;
-  clearLocalRound(type);
+  const selectedSkills = [0,1].map(i => document.querySelector('#localSkill'+i)?.value || 'none');
   if (localMatch39) cancelAnimationFrame(localMatch39.frame);
   show('modes');
   page = 'local39';
@@ -11270,8 +11339,10 @@ function localStart39(type, opts, saved = null) {
     ...saved,
     ended: false
   };
-  screen.innerHTML = `<div id=localHud39><span id=localScore39></span><button id=localPause39 onclick="localToggle39()">Ⅱ</button><button onclick="localExit39()">${t(6)}</button></div><div id=localBoards39>${[0, 1].map((i) => `<section><div class=localField39><canvas id=localCanvas${i}></canvas><div class=localCover39></div></div><div class=localControls39><button onpointerdown="event.preventDefault();localMove39(${i},-1)">◀</button><button onpointerdown="event.preventDefault();localMove39(${i},1)">▶</button></div></section>`).join('')}</div><div id=localCount39></div><div id=localOrientation41>${L('Bitte drehe dein Gerät ins Querformat.', 'Please rotate your device to landscape.')}<button onclick="localExit39()">${t(6)}</button></div>`;
+  screen.innerHTML = `<div id=localHud39><span id=localScore39></span><button id=localPause39 onclick="localToggle39()">Ⅱ</button><button onclick="localExit39()">${t(6)}</button></div><div id=localBoards39>${[0, 1].map((i) => `<section><div class=localField39><canvas id=localCanvas${i}></canvas><div class=localCover39></div></div><div class=localControls39><button onpointerdown="event.preventDefault();localMove39(${i},-1)">◀</button><button onpointerdown="event.preventDefault();localMove39(${i},1)">▶</button></div><button class=localSkill39 id=localSkillButton${i} onclick="localUseSkill39(${i})"></button></section>`).join('')}</div><div id=localCount39></div><div id=localOrientation41>${L('Bitte drehe dein Gerät ins Querformat.', 'Please rotate your device to landscape.')}<button onclick="localExit39()">${t(6)}</button></div>`;
   localMatch39.boards.forEach((b, i) => {
+    b.skill = saved ? (b.skill || 'none') : (opts?.boards?.[i]?.skill || selectedSkills[i]);
+    b.readyAt ??= 0; b.freezeUntil ??= 0;
     b.canvas = document.querySelector('#localCanvas' + i);
     b.canvas.onpointerdown = (e) => {
       e.preventDefault();
@@ -11282,12 +11353,22 @@ function localStart39(type, opts, saved = null) {
   localOrientationLock41();
   const match = localMatch39;
   match.tick = (now) => localFrame39(now, match);
+  match.checkpointAt = match.elapsed;
+  suspendLocalRound(match);
   match.frame = requestAnimationFrame(match.tick);
+}
+function localUseSkill39(i) {
+  const q=localMatch39, b=q?.boards[i];
+  if (!b || !b.alive || q.paused || q.ended || q.count>0 || localPortrait41() || (q.kind==='rotation' && rotationFrozen(q.rotation)) || q.elapsed<b.readyAt || b.armed) return;
+  if(b.skill==='shield'){b.armed=true;b.readyAt=q.elapsed+25;}
+  if(b.skill==='freeze'){b.freezeUntil=q.elapsed+1;b.readyAt=q.elapsed+20;}
 }
 function localHit39(b) {
   let q = localMatch39;
   if (q.ended || !b.alive || b.shield > 0 || b.rows[0]?.gap < 0 || b.rows[0]?.gap === b.player)
     return;
+  if (b.protectedRow) return;
+  if (b.skill==='shield' && b.armed) { b.armed=false; b.protectedRow=true; return; }
   if (q.type === 'coop') {
     q.lives--;
     if (q.lives <= 0) {
@@ -11347,6 +11428,22 @@ function localDraw39(q) {
           ? cfg.designs[+b.skin.slice(1)]
           : null;
     function sprite(x, y) {
+      if (b.skin === 'shared') {
+        const src = localAvatarSources39[i];
+        if (!b.sharedAvatar || b.sharedAvatarSource !== src) {
+          b.sharedAvatar = new Image();
+          b.sharedAvatarSource = src;
+          if (src) b.sharedAvatar.src = src;
+        }
+        const a = b.sharedAvatar;
+        if (a.complete && a.naturalWidth) {
+          const scale = z / Math.max(a.naturalWidth, a.naturalHeight);
+          const aw = a.naturalWidth * scale, ah = a.naturalHeight * scale;
+          g.imageSmoothingEnabled = false;
+          g.drawImage(a, x + (z-aw)/2, y + (z-ah)/2, aw, ah);
+          return;
+        }
+      }
       if (!skin) {
         g.fillStyle = cfg.color;
         g.fillRect(x, y, z, z);
@@ -11380,6 +11477,11 @@ function localDraw39(q) {
     }
     if (b.alive && (!b.shield || Math.floor(b.shield * 8) % 2 === 0)) sprite(b.player * z, h - z);
     c.style.transform = `translate(-50%,-50%) rotate(${q.kind === 'rotation' ? q.rotation.angle : 0}deg)`;
+    const skillButton=document.querySelector('#localSkillButton'+i);
+    skillButton.hidden=b.skill==='none';
+    const remaining=Math.max(0,b.readyAt-q.elapsed);
+    skillButton.disabled=q.paused||q.ended||q.count>0||!b.alive||b.armed||remaining>0 || localPortrait41() || (q.kind === 'rotation' && rotationFrozen(q.rotation));
+    skillButton.textContent=window.arcadeUi.translate(b.skill === 'shield' ? 'Schild' : 'Freeze')+(b.armed?' ✓':remaining>0?' · '+Math.ceil(remaining)+' s':'');
     let cover = c.nextElementSibling;
     cover.textContent = !b.alive
       ? L('Ausgeschieden', 'Eliminated')
@@ -11399,7 +11501,7 @@ function localFrame39(now, q) {
   if (q !== localMatch39 || page !== 'local39') return;
   let dt = q.last ? Math.min(0.1, (now - q.last) / 1000) : 0;
   q.last = now;
-  if (localPortrait41() && q.count <= 0 && !q.paused) localToggle39();
+  if (localPortrait41() && !q.paused) localToggle39();
   if (!localPortrait41() && !q.paused && !q.ended) {
     if (q.count > 0) q.count = Math.max(0, q.count - dt);
     else if (q.kind === 'rotation' && rotationFrozen(q.rotation)) rotationAdvance(q.rotation, dt);
@@ -11408,10 +11510,11 @@ function localFrame39(now, q) {
       for (let b of q.boards) {
         if (!b.alive || q.ended) continue;
         b.shield = Math.max(0, b.shield - dt);
-        b.offset += dt * speedFor(q.mode, b.score);
+        b.offset += (q.elapsed < b.freezeUntil ? 0 : dt) * speedFor(q.mode, b.score);
         while (b.offset >= 1 && !q.ended && b.alive) {
           b.offset--;
           b.rows.shift();
+          b.protectedRow=false;
           b.rows.push(localRow39(b, q.mode));
           b.score++;
           localHit39(b);
@@ -11430,8 +11533,18 @@ function localFrame39(now, q) {
     localFinish39(q);
     return;
   }
-  q.frame = requestAnimationFrame(q.tick);
+  if (q.elapsed - q.checkpointAt >= 5) {
+    q.checkpointAt = q.elapsed;
+    suspendLocalRound(q);
+  }
+  if (!q.paused && !localPortrait41()) q.frame = requestAnimationFrame(q.tick);
 }
+window.addEventListener('resize', () => {
+  const match = localMatch39;
+  if (!match || page !== 'local39') return;
+  if (localPortrait41() && !match.paused) localToggle39();
+  localDraw39(match);
+});
 function localPortrait41() {
   return matchMedia('(orientation: portrait)').matches;
 }
@@ -11462,6 +11575,11 @@ function localToggle39() {
   q.paused = !q.paused;
   q.last = 0;
   document.querySelector('#localPause39').textContent = q.paused ? '▶' : 'Ⅱ';
+  cancelAnimationFrame(q.frame);
+  if (q.paused) {
+    suspendLocalRound(q);
+    localDraw39(q);
+  } else if (!localPortrait41()) q.frame = requestAnimationFrame(q.tick);
 }
 function localExit39() {
   const match = localMatch39;
@@ -11480,15 +11598,87 @@ function localExit39() {
   document.body.classList.remove('local39');
   show('modes');
 }
+// Versus records use the existing validated, backed-up five-difficulty record arrays.
+function localRecordKind39(q) {
+  const skills=q.boards.map(b=>b.skill||'none');
+  return q.kind+(skills.every(s=>s==='none')?'':'-skills-'+skills.join('-'));
+}
+const pixelMatchPrefix = 'pixelRush.matchResult.';
+function pixelPortableKey(key) {
+  return key === 'pixelRushTrainingRound' || /^pixelRushLocalRound\.(coop|versus)$/.test(key) ||
+    /^miniArcade\.avatar\.1(?:\.selection)?$/.test(key) || key.startsWith(pixelMatchPrefix);
+}
+function pixelPortableEntries() {
+  const entries = new Map(Object.keys(localStorage).filter(pixelPortableKey).map(key => [key, localStorage.getItem(key)]));
+  for (const key of Object.keys(sessionStorage).filter(pixelPortableKey)) {
+    if (!entries.has(key)) entries.set(key, sessionStorage.getItem(key));
+  }
+  return entries;
+}
+function validatePortablePixel(key, value) {
+  if (value === null) return;
+  if (typeof value !== 'string') throw Error('Invalid Pixel Rush backup');
+  if (key.startsWith(pixelMatchPrefix)) {
+    if (!parsePixelResult(value)) throw Error('Invalid result');
+  } else if (key === 'pixelRushTrainingRound') {
+    if (parseRun39(value)?.variant !== 'training') throw Error('Invalid training');
+  } else if (key.startsWith('pixelRushLocalRound.')) {
+    if (!parseLocalRound(key.split('.').at(-1), value)) throw Error('Invalid match');
+  } else if (key.endsWith('.selection')) {
+    const selection = JSON.parse(value);
+    if (!['solid','preset','custom'].includes(selection?.type) || !Number.isInteger(selection.index) ||
+        !/^#[a-f0-9]{6}$/i.test(selection.color)) throw Error('Invalid selection');
+  } else if (!/^data:image\/png;base64,[a-z0-9+/=]+$/i.test(value)) throw Error('Invalid avatar');
+}
+function parsePixelResult(raw) {
+  const result = unseal36(JSON.parse(raw));
+  if (!['coop','versus'].includes(result?.type) || !/^(normal|rotation|reverse|time30|time60|time120)(-skills-(none|shield|freeze)-(none|shield|freeze))?$/.test(result.kind) ||
+      !Number.isInteger(result.mode) || result.mode < 0 || result.mode > 4 ||
+      !Number.isFinite(result.elapsed) || result.elapsed < 0 ||
+      !Array.isArray(result.scores) || result.scores.length !== 2 ||
+      !result.scores.every(score => Number.isSafeInteger(score) && score >= 0)) return null;
+  return result;
+}
+function pixelMatchResults() {
+  try {
+    return Object.keys(localStorage).filter(key => key.startsWith(pixelMatchPrefix)).flatMap(key => {
+      try {
+        const result = parsePixelResult(localStorage.getItem(key));
+        return result ? [result] : [];
+      } catch { return []; }
+    });
+  } catch { return []; }
+}
+function recordLocalMatch(q, scores) {
+  const result = {type:q.type, kind:localRecordKind39(q), mode:q.mode, elapsed:q.elapsed, scores, date:Date.now()};
+  try {
+    const id = globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
+    localStorage.setItem(pixelMatchPrefix + id, JSON.stringify(seal36(result)));
+  } catch { storageError(); }
+}
+function collectPixelRecords(legacy, results) {
+  const scores = Object.fromEntries(Object.entries(legacy).map(([key, values]) => [key, values.slice()]));
+  const table = key => scores[key] ??= [0, 0, 0, 0, 0];
+  for (const match of results) {
+    const prefix = match.type + '-' + match.kind;
+    if (match.type === 'coop') {
+      const record = table(prefix);
+      record[match.mode] = Math.max(record[match.mode] || 0, match.scores[0] + match.scores[1]);
+    } else {
+      const [one, two] = match.scores;
+      const count = table(prefix + (one === two ? '-draw' : one > two ? '-p1' : '-p2'));
+      count[match.mode] = Math.min(Number.MAX_SAFE_INTEGER, (count[match.mode] || 0) + 1);
+      const best = table(prefix + '-best');
+      best[match.mode] = Math.max(best[match.mode] || 0, one, two);
+    }
+  }
+  return scores;
+}
 function localFinish39(q) {
   let scores = q.boards.map((b) => b.score),
     total = scores[0] + scores[1];
-  if (q.type === 'coop') {
-    let key = 'coop-' + q.kind;
-    let a = (cfg.extraBest[key] ??= [0, 0, 0, 0, 0]);
-    a[q.mode] = Math.max(a[q.mode], total);
-    save();
-  }
+  recordLocalMatch(q, scores);
+  clearLocalRound(q.type);
   localMatch39 = null;
   localUnlock41();
   document.body.classList.remove('local39');
@@ -11512,15 +11702,17 @@ extraModes = function () {
 document.addEventListener('keydown', (e) => {
   if (page !== 'local39' || !localMatch39) return;
   let k = e.key.toLowerCase();
-  if (['a', 'd', 'arrowleft', 'arrowright', 'escape'].includes(k)) {
+  if (['a', 'd', 'arrowleft', 'arrowright', 'escape', 'e', 'shift'].includes(k)) {
     e.preventDefault();
     if (e.repeat) return;
     if (k === 'escape') localToggle39();
+    else if(k==='e'||k==='shift') localUseSkill39(k==='e'?0:1);
     else localMove39(k.startsWith('arrow') ? 1 : 0, k === 'a' || k === 'arrowleft' ? -1 : 1);
   }
 });
 function localAuto39() {
   if (localMatch39 && !localMatch39.paused) localToggle39();
+  else if (localMatch39) suspendLocalRound(localMatch39);
 }
 window.addEventListener('blur', localAuto39);
 window.addEventListener('pagehide', localAuto39);
@@ -11534,3 +11726,213 @@ window.addEventListener('arcadelanguagechange', () => {
     show('menu');
   }
 });
+
+// Pixel Rush skill rounds use separate record keys and simulation-time cooldowns.
+let pixelSkill = { readyAt: 0, armed: false, freezeUntil: 0, protectedRow: null };
+function activatePixelSkill() {
+  if (!active || paused || countLeft > 0 || !variant.startsWith('skill-') || runSeconds < pixelSkill.readyAt || pixelSkill.armed) return;
+  if (variant === 'skill-shield') { pixelSkill.armed = true; pixelSkill.readyAt = runSeconds + 25; }
+  else { pixelSkill.freezeUntil = runSeconds + 1; pixelSkill.readyAt = runSeconds + 20; }
+  updatePixelSkill();
+}
+function updatePixelSkill() {
+  const b = document.getElementById('pixelSkillButton');
+  if (!b) return;
+  const remaining = Math.max(0, pixelSkill.readyAt - runSeconds);
+  b.disabled = !active || paused || countLeft > 0 || remaining > 0 || pixelSkill.armed;
+  b.textContent = window.arcadeUi.translate(variant === 'skill-shield' ? 'Schild' : 'Freeze') + (pixelSkill.armed ? ' ✓' : remaining ? ' · ' + Math.ceil(remaining) + ' s' : '');
+}
+const skillStart52 = start;
+start = function(m) {
+  const previous = pixelSkill;
+  pixelSkill = { readyAt: 0, armed: false, freezeUntil: 0, protectedRow: null };
+  const oldCanvas = ctx?.canvas;
+  skillStart52(m);
+  if (!active || page !== 'game' || ctx?.canvas === oldCanvas) { pixelSkill = previous; return; }
+  if (variant.startsWith('skill-')) {
+    const b = document.createElement('button');
+    b.id = 'pixelSkillButton'; b.onclick = activatePixelSkill;
+    b.style.cssText = 'max-width:100%;min-width:0;font-size:clamp(11px,2.8vw,16px)';
+    document.getElementById('hud').append(b); updatePixelSkill();
+  }
+};
+const skillDraw52 = draw;
+draw = function() { skillDraw52(); updatePixelSkill(); };
+const skillModes52 = extraModes;
+extraModes = function() {
+  skillModes52();
+  const b = document.createElement('button'); b.textContent = window.arcadeUi.translate('Skill-Modus');
+  b.onclick = () => {
+    const tr = window.arcadeUi.translate;
+    screen.innerHTML = `<h2>${tr('Skill-Modus')}</h2><button onclick="chooseVariant('skill-shield')">${tr('Schild')}</button><button onclick="chooseVariant('skill-freeze')">${tr('Freeze')}</button><button onclick="show('modes')">←</button>`;
+  };
+  screen.insertBefore(b, screen.lastElementChild);
+};
+document.addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat && page === 'game') activatePixelSkill(); });
+
+// Publish the existing selected avatar for the other arcade games.
+try { localStorage.setItem('miniArcade.avatar.0', skinImage(oldSkin(), cfg.color)); } catch {}
+
+// P2 uses the same character catalogue and unlock rules as P1.
+function chooseSecondAvatar52() {
+  if (previewType === 'preset' && !allowedPreset(previewIndex)) return;
+  if (previewType !== 'solid' && !previewSkin()) return;
+  try {
+    localStorage.setItem('miniArcade.avatar.1.selection', JSON.stringify({type: previewType, index: previewIndex, color: previewColor || cfg.color}));
+    localStorage.setItem('miniArcade.avatar.1', skinImage(previewSkin(), previewColor || cfg.color));
+    refreshLocalAvatars39();
+    show('characters');
+  } catch { storageError(); }
+}
+const showSecondAvatar52 = show;
+show = function(p) {
+  showSecondAvatar52(p);
+  if (p !== 'characters') return;
+  const section = document.createElement('section');
+  section.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;max-width:100%';
+  const image = document.createElement('img');
+  image.alt = 'P2'; image.title = window.arcadeUi.translate('Aktiver Charakter P2'); image.style.cssText = 'width:clamp(32px,12vw,72px);aspect-ratio:1;object-fit:contain;image-rendering:pixelated';
+  try { image.src = localStorage.getItem('miniArcade.avatar.1') || skinImage(oldSkin(), cfg.color); } catch { image.hidden = true; }
+  const select = document.createElement('button');
+  select.textContent = window.arcadeUi.translate('Für P2 auswählen');
+  select.disabled = previewType === 'preset' && !allowedPreset(previewIndex);
+  select.onclick = chooseSecondAvatar52;
+  section.append(image, select); screen.append(section);
+};
+if (page === 'characters') show('characters');
+
+// Keep existing records intact; filter only their presentation.
+const pixelRecordsShow54 = show;
+show = function(p) {
+  if (p !== 'best') { pixelRecordsShow54(p); return; }
+  const previous = cfg.extraBest;
+  const matches = pixelMatchResults();
+  const recordMatches = matches.filter(match => (match.date || 1) >= (cfg.pixelScoreResetAt || 0));
+  const combined = collectPixelRecords(previous, recordMatches);
+  cfg.extraBest = combined;
+  try { pixelRecordsShow54(p); }
+  finally { cfg.extraBest = previous; }
+  const cards = [...screen.querySelectorAll('article.record')];
+  const keys = Object.keys(combined);
+  const extra = cards.slice(5, 5 + keys.length);
+  const groups = new Map(cards.map(c => [c, 'classic']));
+  extra.forEach((c,i) => groups.set(c, keys[i].startsWith('skill-') ? 'skills' : keys[i].startsWith('coop-') ? 'coop' : keys[i].startsWith('versus-') ? 'versus' : 'classic'));
+  const label = document.createElement('label');
+  label.textContent = L('Bestenliste: ', 'Leaderboard: ');
+  const select = document.createElement('select');
+  for (const [value, name] of [['all',L('Alle','All')],['classic',L('Klassisch','Classic')],['skills','Skills'],['coop','CO-OP'],['versus','VERSUS']]) {
+    select.add(new Option(name,value));
+  }
+  const empty = document.createElement('p');
+  empty.textContent = L('Noch keine Rekorde.', 'No records yet.');
+  empty.hidden = true;
+  select.onchange = () => {
+    let visible = 0;
+    for (const [card, group] of groups) {
+      card.hidden = select.value !== 'all' && group !== select.value;
+      if (!card.hidden) visible++;
+    }
+    empty.hidden = visible > 0;
+  };
+  label.append(select);
+  const statistics = document.createElement('p');
+  statistics.textContent = ['coop','versus'].map(type => {
+    const group = matches.filter(match => match.type === type && (match.date || 1) >= (cfg.pixelStatsResetAt || 0));
+    return (type === 'coop' ? 'CO-OP' : 'Versus') + ' · ' + window.arcadeUi.translate('Spiele') +
+      ': ' + group.length + ' · ' + window.arcadeUi.translate('Spielzeit') + ': ' +
+      Math.round(group.reduce((seconds, result) => seconds + result.elapsed, 0)) + ' s';
+  }).join(' | ');
+  screen.querySelector('h2')?.after(label, empty, statistics);
+};
+
+// Central character entry: reuse the existing editor, with a direct return to the arcade.
+const centralCharacterEntry55 = new URLSearchParams(location.search).get('characters') === '1';
+const centralShow55 = show;
+show = function(p) {
+  if (centralCharacterEntry55 && p === 'menu') { location.href = './index.html'; return; }
+  centralShow55(p);
+  if (p === 'characters') {
+    try {
+      const avatar = skinImage(oldSkin(), cfg.color);
+      if (localStorage.getItem('miniArcade.avatar.0') !== avatar) localStorage.setItem('miniArcade.avatar.0', avatar);
+    } catch {}
+  }
+  if (p === 'menu') {
+    for (const b of screen.querySelectorAll('button')) {
+      if (b.getAttribute('onclick') === "show('characters')") b.onclick = () => { location.href = './pixel-rush.html?characters=1'; };
+    }
+    const avatar = document.querySelector('#activeAvatar');
+    if (avatar) avatar.onclick = () => { location.href = './pixel-rush.html?characters=1'; };
+  }
+};
+if (centralCharacterEntry55 && cfg.chosen) show('characters');
+else if (page === 'menu') show('menu');
+
+// Keep the second player's selection linked to the editable catalogue.
+function secondAvatarSelection55() {
+  try { return JSON.parse(localStorage.getItem('miniArcade.avatar.1.selection') || 'null'); } catch { return null; }
+}
+function publishEditedAvatars55(selection = secondAvatarSelection55()) {
+  try {
+    const first = skinImage(oldSkin(), cfg.color);
+    localStorage.setItem('miniArcade.avatar.0', first);
+    if (selection) {
+      const design = selection.type === 'custom' ? cfg.designs[selection.index] : selection.type === 'preset' ? presets[selection.index] : null;
+      if (selection.type !== 'solid' && !design) {
+        localStorage.removeItem('miniArcade.avatar.1.selection');
+        localStorage.removeItem('miniArcade.avatar.1');
+      } else {
+        localStorage.setItem('miniArcade.avatar.1.selection', JSON.stringify(selection));
+        localStorage.setItem('miniArcade.avatar.1', skinImage(design, selection.color || cfg.color));
+      }
+    }
+    refreshLocalAvatars39();
+  } catch { storageError(); }
+}
+// Recover legacy P2 selections only when the saved image matches uniquely.
+function migrateSecondAvatar55() {
+  if (secondAvatarSelection55()) return;
+  try {
+    const src = localStorage.getItem('miniArcade.avatar.1');
+    if (!src) return;
+    const matches = [];
+    for (const [type, list] of [['custom', cfg.designs], ['preset', presets]]) {
+      list.forEach((design, index) => { if (skinImage(design, cfg.color) === src) matches.push({type,index,color:cfg.color}); });
+    }
+    if (matches.length === 1) localStorage.setItem('miniArcade.avatar.1.selection', JSON.stringify(matches[0]));
+  } catch {}
+}
+migrateSecondAvatar55();
+const saveDesignSync55 = saveDesign;
+saveDesign = function() {
+  saveDesignSync55();
+  publishEditedAvatars55();
+  if (page === 'characters') show('characters');
+};
+const deleteDesignSync55 = deleteDesign;
+deleteDesign = function() {
+  const index = edIndex, length = cfg.designs.length, selection = secondAvatarSelection55();
+  deleteDesignSync55();
+  if (cfg.designs.length !== length - 1) return;
+  for (const type of ['coop', 'versus']) {
+    const round = readLocalRound(type);
+    if (!round) continue;
+    const remap = skin => skin[0] !== 'c' ? skin :
+      +skin.slice(1) === index ? 'solid' :
+      +skin.slice(1) > index ? 'c' + (+skin.slice(1) - 1) : skin;
+    round.skins = round.skins.map(remap);
+    for (const board of round.boards) board.skin = remap(board.skin);
+    suspendLocalRound(round);
+  }
+  if (selection?.type === 'custom') {
+    if (selection.index === index) {
+      localStorage.removeItem('miniArcade.avatar.1.selection');
+      localStorage.removeItem('miniArcade.avatar.1');
+      publishEditedAvatars55(null);
+    } else {
+      if (selection.index > index) selection.index--;
+      publishEditedAvatars55(selection);
+    }
+  } else publishEditedAvatars55(selection);
+  if (page === 'characters') show('characters');
+};

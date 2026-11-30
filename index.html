@@ -474,7 +474,7 @@
       #controlSetting {
         margin: 4px auto;
       }
-      #controlSetting select {
+      #controlSetting button {
         max-width: 100%;
       }
       @media (orientation: landscape) and (max-height: 600px) {
@@ -568,6 +568,55 @@
         }
       }
 
+      #game[data-screen='play'] #pad,
+      #game[data-screen='play'] #joy {
+        justify-self: center;
+        margin-inline: auto;
+      }
+      #game[data-screen='play'] #pad {
+        width: 100%;
+        justify-content: center;
+      }
+      #game[data-screen='play'] #controlSetting {
+        text-align: center;
+      }
+      @media (orientation: landscape) and (max-height: 900px) {
+        #game[data-screen='play'] #controlSetting { grid-column: 2; }
+      }
+      .match-columns {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: clamp(4px, 2vw, 16px);
+        width: 100%;
+      }
+      .match-columns > div { min-width: 0; }
+      .match-columns button { overflow-wrap: anywhere; }
+      .match-input {
+        display: grid;
+        justify-items: center;
+        gap: 4px;
+        min-width: 0;
+        margin: 4px auto;
+      }
+      .match-input button, .match-pad button {
+        min-width: 0;
+        max-width: 100%;
+        margin: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .match-pad {
+        display: grid;
+        gap: 3px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        width: min(100%, calc(138px * var(--match-control-size, 1)));
+      }
+      .match-pad button { touch-action: none; padding: 4px; aspect-ratio: 1; }
+      .match-stick {
+        width: min(100%, calc(142px * var(--match-control-size, 1)));
+        min-height: clamp(48px, 11dvh, 95px);
+        touch-action: none;
+      }
       .arcadePreferenceDialog {
         width: min(calc(100% - 24px), 32rem);
         max-height: calc(100dvh - 24px);
@@ -611,6 +660,20 @@
         min-width: 0;
         white-space: normal;
         overflow-wrap: anywhere;
+      }
+
+      /* Responsive navigation only; gameplay layout stays unchanged. */
+      #menu > button { min-width: 0; line-height: 1.25; }
+      #menu footer { margin-top: 16px; gap: 8px; }
+      #menu footer button { min-width: 0; line-height: 1.3; }
+      #menu footer #arcadeCharacters { grid-column: 1 / -1; }
+      #menu footer > p, #menu footer > small { grid-column: 1 / -1; }
+      #sub > button { min-height: 44px; overflow-wrap: anywhere; }
+      #menu button:focus-visible, #sub button:focus-visible, #panel button:focus-visible {
+        outline: 2px solid #70e6bd; outline-offset: 2px;
+      }
+      @media (max-width: 320px) {
+        #menu footer { grid-template-columns: minmax(0, 1fr); }
       }
     </style>
   </head>
@@ -688,6 +751,7 @@
           Trust Your Eyes
         </button>
         <footer>
+          <button id="arcadeCharacters" onclick="location.href='./pixel-rush.html?characters=1'">Charaktere / Characters</button>
           <button id="arcadeLanguage">Sprache</button>
           <button id="arcadeContentNotice">Eigene Inhalte</button>
           <button id="arcadeUpdate">Nach Updates suchen</button>
@@ -703,6 +767,7 @@
           <p id="tagline"></p>
           <button id="continueRound" hidden>Fortsetzen</button>
           <button id="play">▶ Spielen</button>
+          <button id="skillPlay" hidden>Skill-Modus</button>
           <button id="modes">Spielmodi</button>
           <button id="ranks">Bestenliste</button>
           <button id="stats">Statistiken</button>
@@ -712,19 +777,16 @@
         <p id="dataStatus" role="status" hidden></p>
         <div id="panel" hidden></div>
         <div id="actions" hidden>
+          <button id="soloSkill" hidden>Skill</button>
           <button id="pause">Pause</button>
           <button id="again">Neustart</button>
           <button id="resume" hidden>Fortsetzen</button>
         </div>
         <p id="desc"></p>
         <p id="score"></p>
-        <label id="controlSetting">
-          Touch-Steuerung:
-          <select id="control">
-            <option value="joy">Touch &amp; Pull</option>
-            <option value="pad">Pfeiltasten</option>
-          </select>
-        </label>
+        <div id="controlSetting" hidden>
+          <button id="control" type="button" aria-pressed="false">Touch-Steuerung: Joystick</button>
+        </div>
         <canvas id="c" width="360" height="360" hidden></canvas>
         <div id="pad" hidden>
           <span></span>
@@ -748,13 +810,13 @@
     </main>
     <script
       defer
-      src="./arcade-preferences.js?v=2.3.32"
-      integrity="sha256-c0edO+bWB5w3rxMI/rRa6bSSgsJvXplQ1PoOjTyFllk="
+      src="./arcade-preferences.js?v=2.3.35"
+      integrity="sha256-ZqHZcSbA0pt06Sl7EgBXgBWwwUB9JDvlqzDnrQEAbTA="
     ></script>
     <script
       defer
-      src="./arcade.js?v=2.3.32"
-      integrity="sha256-pXUr+srRLDis5k5JMPgsKLqh1xMztLqi1z2/9XSZx2k="
+      src="./arcade.js?v=2.3.35"
+      integrity="sha256-1yhy1PqG7YKchsQPseb6hyM5eIEKWNHcegLt0PvCvnM="
       onerror="
         const status = document.getElementById('updateStatus');
         status.hidden = false;
