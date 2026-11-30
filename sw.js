@@ -1,18 +1,18 @@
-const VERSION = '2.3.36';
+const VERSION = '2.3.37';
 const scope = new URL(self.registration.scope);
 const prefix = 'mini-arcade-v1:' + scope.pathname + ':';
 const CACHE = prefix + VERSION;
 const DIGESTS = {
-  "./index.html": "b291dce726eed70c1068bb0e83960ddfe14a0f7cc288f2dae1893e75d9173dec",
-  "./pixel-rush.html": "28a02ee5f4f338caffb0cefd1660f6d56d7544712fc02ff7ef0937c810aa60dd",
-  "./repair.html": "2aa8b2367c8294caa3f2323092a50e8ea4d19b52f4d3f58ac4b6c4a2b26ef93c",
+  "./index.html": "ccdefe777e43695f3cf301c72ce861050ba48cd94d0d2d5bae42063b7b50358e",
+  "./pixel-rush.html": "dd4c0bc4c858ed49aeeffc1924d810deaaa7f4d38d9e7996689caa774e333117",
+  "./repair.html": "63f209c415b07cf5bd56f149496b75aa0148b89102f4532047211a56f5214db8",
   "./manifest.json": "273040fbbe9d504e98cf75e7b57c49d14a72e26f763617ae62402cb1538d1c2f",
   "./icon-192.png": "e9a5d552266a64db0c75beddcbb83b1344394170ef84cd5257e9d7349493e4d4",
   "./icon-512.png": "80dbdba41e4aa91bee83986037ccebf83367533def6bdd0e34db63c6bb043957",
-  "./arcade.js?v=2.3.36": "2bc3864f1750d44a025b2a992944c8545bed183308dd567befe306e341bee407",
-  "./arcade-preferences.js?v=2.3.36": "66a1d97126c0d29b74e9297b1200578015b0c1407d243be5ab30e7ad01006d30",
-  "./startup37.js?v=2.3.36": "0ccb826a2bb471aa90b64de5d5fc4234df8c550f855bac6eae15d92246b83e21",
-  "./game.js?v=2.3.36": "00a7259c82c4ad10fa28f07bcd1812c3c61a40a6fa4104cb96017d8901cb0f64"
+  "./arcade.js?v=2.3.37": "cf320730b0d8b922e2e253cf81c5499b24effae68c4ec7d0fab8412a8f3e01da",
+  "./arcade-preferences.js?v=2.3.37": "f3788f55b96ce8dcb572cb9d1fb08c9d02a45042d82697feecae159e1190c2f9",
+  "./startup37.js?v=2.3.37": "638c3ed4abd9dfc1c43a06fe699e272470a04dca54c95b2e7b37b96ac5da52b9",
+  "./game.js?v=2.3.37": "c25c903872ca9594c54cb1314cacac99943cbe5ad19a88b68bc0e1203fe4ea97"
 };
 const urlFor = (path) => new URL(path, scope).href;
 const assets = new Map(Object.entries(DIGESTS).map(([path, digest]) => [urlFor(path), digest]));

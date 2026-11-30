@@ -2650,6 +2650,106 @@
     ["Punkte", "Score", "得分", "Puntuación", "स्कोर", "Pontuação", "スコア", "Score", "점수", "Очки", "Bodovi", "Поени"],
     ["Joystick", "Joystick", "摇杆", "Palanca virtual", "जॉयस्टिक", "Comando virtual", "ジョイスティック", "Joystick", "조이스틱", "Джойстик", "Upravljačka palica", "Џојстик"]
   );
+  rows.push(
+    [
+      "Suche nach Updates …",
+      "Checking for updates …",
+      "正在检查更新…",
+      "Buscando actualizaciones…",
+      "अपडेट खोजे जा रहे हैं…",
+      "A procurar atualizações…",
+      "更新を確認中…",
+      "Recherche de mises à jour…",
+      "업데이트 확인 중…",
+      "Проверка обновлений…",
+      "Traženje ažuriranja…",
+      "Се проверува за ажурирања…"
+    ],
+    [
+      "Update wird installiert …",
+      "Installing the update …",
+      "正在安装更新…",
+      "Instalando la actualización…",
+      "अपडेट इंस्टॉल हो रहा है…",
+      "A instalar a atualização…",
+      "更新をインストール中…",
+      "Installation de la mise à jour…",
+      "업데이트 설치 중…",
+      "Установка обновления…",
+      "Instaliranje ažuriranja…",
+      "Се инсталира ажурирањето…"
+    ],
+    [
+      "Update abgebrochen.",
+      "Update cancelled.",
+      "已取消更新。",
+      "Actualización cancelada.",
+      "अपडेट रद्द कर दिया गया।",
+      "Atualização cancelada.",
+      "更新をキャンセルしました。",
+      "Mise à jour annulée.",
+      "업데이트가 취소되었습니다.",
+      "Обновление отменено.",
+      "Ažuriranje je otkazano.",
+      "Ажурирањето е откажано."
+    ],
+    [
+      "Ton und Vibration",
+      "Sound and vibration",
+      "声音和振动",
+      "Sonido y vibración",
+      "ध्वनि और कंपन",
+      "Som e vibração",
+      "音と振動",
+      "Son et vibrations",
+      "소리 및 진동",
+      "Звук и вибрация",
+      "Zvuk i vibracija",
+      "Звук и вибрации"
+    ],
+    [
+      "Darstellung",
+      "Display",
+      "显示",
+      "Pantalla",
+      "प्रदर्शन",
+      "Ecrã",
+      "表示",
+      "Affichage",
+      "화면",
+      "Отображение",
+      "Prikaz",
+      "Приказ"
+    ],
+    [
+      "Spielregeln",
+      "Game rules",
+      "游戏规则",
+      "Reglas del juego",
+      "खेल के नियम",
+      "Regras do jogo",
+      "ゲームルール",
+      "Règles du jeu",
+      "게임 규칙",
+      "Правила игры",
+      "Pravila igre",
+      "Правила на играта"
+    ],
+    [
+      "Daten und Sicherungen",
+      "Data and backups",
+      "数据和备份",
+      "Datos y copias de seguridad",
+      "डेटा और बैकअप",
+      "Dados e cópias de segurança",
+      "データとバックアップ",
+      "Données et sauvegardes",
+      "데이터 및 백업",
+      "Данные и резервные копии",
+      "Podaci i sigurnosne kopije",
+      "Податоци и резервни копии"
+    ]
+  );
   const catalog = Object.fromEntries(
     rows.map(([de, en, zh, es, hi, pt, ja, fr, ko, ru, southSlavic, mk]) => [
       de,

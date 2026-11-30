@@ -1211,7 +1211,23 @@
         min-height: 44px; max-width: 100%; min-width: 0;
         white-space: normal; overflow-wrap: anywhere;
       }
-      body.menu-page:not(.playing) #screen nav button { margin: 8px 0; }
+      body.menu-page:not(.playing) #screen nav {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      body.menu-page:not(.playing) #screen nav button {
+        margin: 0;
+        padding: 8px;
+      }
+      body.menu-page:not(.playing) #screen nav :is(.play-action, .resume-action) {
+        grid-column: 1 / -1;
+      }
+      @media (max-width: 300px) {
+        body.menu-page:not(.playing) #screen nav {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
       body.menu-page:not(.playing) #arcadeReturn42 {
         min-height: 44px; padding: 10px 12px; box-sizing: border-box;
         text-align: center; text-decoration: none; border: 1px solid #52637e;
@@ -1241,13 +1257,13 @@
     </main>
     <script
       defer
-      src="./arcade-preferences.js?v=2.3.36"
-      integrity="sha256-ZqHZcSbA0pt06Sl7EgBXgBWwwUB9JDvlqzDnrQEAbTA="
+      src="./arcade-preferences.js?v=2.3.37"
+      integrity="sha256-83iPVbls6Ny1csudH7CMnQKkUELYJpf+7K4VnhGQwvk="
     ></script>
     <script
       defer
-      src="./startup37.js?v=2.3.36"
-      integrity="sha256-DMuCaiu0caqQtk3l1fxCNN+MVQ+FW6xurhXZIka4PiE="
+      src="./startup37.js?v=2.3.37"
+      integrity="sha256-Y4w+1KvZ38HEOgb+aZ4nJHCgTcpUyVsueze5asXaUrk="
     ></script>
   </body>
 </html>

@@ -745,7 +745,7 @@ document.addEventListener('keydown', (e) => {
     else if (!e.repeat) move(e.key === 'ArrowLeft' ? -1 : 1);
   }
 });
-const VERSION = '2.3.36';
+const VERSION = '2.3.37';
 
 // Web Audio and sound effects
 const musicNodes = new Set();
@@ -3343,7 +3343,9 @@ show = function (p) {
   oldShow(p);
   if (p === 'menu') {
     let nav = screen.querySelector('nav');
-    nav.querySelector('button').onclick = () => show('modes');
+    const play = nav.querySelector('button');
+    play.classList.add('play-action');
+    play.onclick = () => show('modes');
     nav
       .querySelector('button:last-child')
       .insertAdjacentHTML(
@@ -9577,7 +9579,7 @@ show = function (p) {
         .querySelector('nav')
         .insertAdjacentHTML(
           'afterbegin',
-          `<button onclick="resume22()">${window.arcadeUi.translate('Fortsetzen')}</button>`
+          `<button class="resume-action" onclick="resume22()">${window.arcadeUi.translate('Fortsetzen')}</button>`
         );
     if (readRun22(true))
       addModeContinue(screen.querySelector('nav'), 'Training', () => resume22(true));
@@ -11220,6 +11222,7 @@ function clearLocalRound(type) {
 }
 function addModeContinue(menu, label, resume) {
   const button = document.createElement('button');
+  button.className = 'resume-action';
   button.textContent = window.arcadeUi.translate('Fortsetzen') + ' · ' + label;
   button.onclick = resume;
   menu.prepend(button);

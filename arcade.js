@@ -676,6 +676,7 @@ function select(m) {
   $('control').value = cfg.control;
   apply();
   screen('sub');
+  $('gameName').focus({ preventScroll: true });
 }
 document
   .querySelectorAll('[data-mode]')
@@ -690,6 +691,8 @@ $('back').onclick = () => {
     $('game').hidden = true;
     $('menu').hidden = false;
     $('title').textContent = 'Mini Arcade';
+    window.scrollTo(0, 0);
+    document.querySelector('[data-mode="' + mode + '"]')?.focus({ preventScroll: true });
     scheduleDailyCheck();
   } else {
     if (!confirmRoundAction('Runde pausieren und zum Spielmenü zurückkehren?')) return;
@@ -764,42 +767,60 @@ $('modes').onclick = () => {
   field(a, 'Custom Mode', 'custom', check);
   button(a, 'Spielen', start);
 };
+function settingsGroup(panel, title, expanded = false) {
+  const group = document.createElement('details');
+  group.className = 'settings-group';
+  group.open = expanded;
+  const heading = document.createElement('summary');
+  heading.textContent = tr(title);
+  const content = document.createElement('div');
+  content.className = 'settings-group-content';
+  group.append(heading, content);
+  panel.append(group);
+  return content;
+}
+
 $('settings').onclick = () => {
-  let a = panel('Einstellungen');
-  field(a, 'Steuerung (joy = Joystick, pad = Pfeile)', 'control', ['joy', 'pad']);
-  field(a, 'Grösse', 'size', range(60, 140, 5));
-  field(a, 'Sichtbarkeit', 'opacity', range(20, 100, 5));
-  field(a, 'Position', 'side', ['left', 'right']);
+  const a = panel('Einstellungen');
+  const controls = settingsGroup(a, 'Touch-Steuerung', true);
+  const audio = settingsGroup(a, 'Ton und Vibration');
+  const appearance = settingsGroup(a, 'Darstellung');
+  const rules = settingsGroup(a, 'Spielregeln');
+  const data = settingsGroup(a, 'Daten und Sicherungen');
+  field(controls, 'Steuerung (joy = Joystick, pad = Pfeile)', 'control', ['joy', 'pad']);
+  field(controls, 'Grösse', 'size', range(60, 140, 5));
+  field(controls, 'Sichtbarkeit', 'opacity', range(20, 100, 5));
+  field(controls, 'Position', 'side', ['left', 'right']);
   for (let [l, k] of [
     ['Sound', 'sound'],
     ['Musik', 'music'],
     ['Vibration', 'vibration']
   ])
-    field(a, l, k, check);
-  field(a, 'FPS', 'fps', ['30', '60', '90', '120', 'max']);
-  button(a, 'Charaktereditor', () => {
+    field(audio, l, k, check);
+  field(appearance, 'FPS', 'fps', ['30', '60', '90', '120', 'max']);
+  button(appearance, 'Charaktereditor', () => {
     if (paused) suspendRound();
     location.href = './pixel-rush.html?characters=1';
   });
-  button(a, 'Theme-Editor', () => editor(true));
-  field(a, 'Zentraler Charakter', 'useSharedAvatar', check);
-  button(a, 'Lokale Spielfigur', () => editor(false));
+  button(appearance, 'Theme-Editor', () => editor(true));
+  field(appearance, 'Zentraler Charakter', 'useSharedAvatar', check);
+  button(appearance, 'Lokale Spielfigur', () => editor(false));
   if (mode === 0) {
-    field(a, 'Bots', 'bots', range(1, 15), true);
-    field(a, 'Arena', 'arena', ['8', '12', '16'], true);
-    field(a, 'Tempo', 'speed', range(80, 200, 10), true);
-    field(a, 'Vorwarnung', 'warning', check, true);
+    field(rules, 'Bots', 'bots', range(1, 15), true);
+    field(rules, 'Arena', 'arena', ['8', '12', '16'], true);
+    field(rules, 'Tempo', 'speed', range(80, 200, 10), true);
+    field(rules, 'Vorwarnung', 'warning', check, true);
   }
   if (mode === 1) {
-    field(a, 'Schattenverzögerung', 'delay', range(2, 10), true);
-    field(a, 'Schattenanzahl', 'shadowCount', range(1, 5), true);
-    field(a, 'Schattenfarbe', 'shadowColor', color);
+    field(rules, 'Schattenverzögerung', 'delay', range(2, 10), true);
+    field(rules, 'Schattenanzahl', 'shadowCount', range(1, 5), true);
+    field(appearance, 'Schattenfarbe', 'shadowColor', color);
     for (let [l, k] of [
       ['Hindernisse', 'obstacles'],
       ['Laser', 'laser'],
       ['Gefahrenzonen', 'zones']
     ])
-      field(a, l, k, check, true);
+      field(rules, l, k, check, true);
   }
   if (mode === 2) {
     for (let [l, k] of [
@@ -808,11 +829,11 @@ $('settings').onclick = () => {
       ['Farbwechsel', 'swap'],
       ['Täuschungen', 'illusion']
     ])
-      field(a, l, k, check, true);
-    field(a, 'Häufigkeit', 'frequency', ['Niedrig', 'Mittel', 'Hoch'], true);
-    field(a, 'Reduzierte Effekte', 'reduced', check);
+      field(rules, l, k, check, true);
+    field(rules, 'Häufigkeit', 'frequency', ['Niedrig', 'Mittel', 'Hoch'], true);
+    field(appearance, 'Reduzierte Effekte', 'reduced', check);
   }
-  button(a, 'Vollbild', async () => {
+  button(appearance, 'Vollbild', async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
@@ -820,8 +841,8 @@ $('settings').onclick = () => {
       alert(tr('Dieser Browser erlaubt hier keinen Vollbildmodus.'));
     }
   });
-  backupControls(a);
-  button(a, 'Standard wiederherstellen', () => {
+  backupControls(data);
+  button(data, 'Standard wiederherstellen', () => {
     cfg = defaults();
     save();
     apply();
@@ -2095,10 +2116,12 @@ function paintHazards(collection = hazards, viewer = 0) {
 }
 
 // Shared offline updates and version display
-const releaseVersion = '2.3.36';
+const releaseVersion = '2.3.37';
 const currentWorker = './sw.js?v=' + releaseVersion;
 const updateButton = $('arcadeUpdate');
+const menuOptions = $('menuOptions');
 const updateStatus = $('updateStatus');
+const storageStatus = $('storageStatus');
 $('arcadeVersion').textContent = 'v' + releaseVersion;
 const compareVersion = (a, b) => {
   const x = a.split('.').map(Number),
@@ -2106,9 +2129,13 @@ const compareVersion = (a, b) => {
   for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i];
   return 0;
 };
-function showUpdateStatus(text) {
-  updateStatus.textContent = tr(text);
-  updateStatus.hidden = !text;
+function showMenuStatus(status, message) {
+  status.dataset.message = message;
+  status.textContent = tr(message);
+}
+
+function showUpdateStatus(message) {
+  showMenuStatus(updateStatus, message);
 }
 async function initialWorker() {
   if (!navigator.serviceWorker) return;
@@ -2152,7 +2179,7 @@ const updateDayKey = 'miniArcade.updateDay';
 let lastCheckDay = null,
   dailyCheck = null;
 const onArcadeMenu = () =>
-  !$('menu').hidden && !document.hidden && !document.querySelector('dialog[open]');
+  !$('menu').hidden && !document.hidden && !document.querySelector('dialog[open]:not(#menuOptions)');
 function updateDay(now = new Date()) {
   const day = new Date(now);
   if (day.getHours() < 12) day.setDate(day.getDate() - 1);
@@ -2178,7 +2205,7 @@ async function checkRelease(automatic = false) {
   const day = updateDay();
   if (updateButton.disabled || !onArcadeMenu() || (automatic && checkedToday(day))) return;
   updateButton.disabled = true;
-  if (!automatic) showUpdateStatus('');
+  showUpdateStatus('Suche nach Updates …');
   let installing = false;
   try {
     const response = await fetch('./version.json', {
@@ -2191,21 +2218,27 @@ async function checkRelease(automatic = false) {
       throw Error('Version invalid');
     if (compareVersion(version, releaseVersion) <= 0) {
       rememberCheck(day);
-      if (!automatic) showUpdateStatus('Mini Arcade ist aktuell.');
+      showUpdateStatus('Mini Arcade ist aktuell.');
       return;
     }
-    if (!onArcadeMenu()) return;
+    if (!onArcadeMenu()) {
+      showUpdateStatus('');
+      return;
+    }
     if (!confirm(tr('Mini Arcade {version} installieren?').replace('{version}', version))) {
       rememberCheck(day);
+      showUpdateStatus('Update abgebrochen.');
       return;
     }
     installing = true;
+    showUpdateStatus('Update wird installiert …');
     await activateRelease(version);
     rememberCheck(day);
     location.reload();
   } catch {
-    if (installing || !automatic)
-      showUpdateStatus('Update fehlgeschlagen. Die aktuelle Version bleibt verfügbar.');
+    const message = 'Update fehlgeschlagen. Die aktuelle Version bleibt verfügbar.';
+    showUpdateStatus(message);
+    if (installing && !menuOptions.open) showMenuStatus($('arcadeNotice'), message);
   } finally {
     updateButton.disabled = false;
   }
@@ -2227,17 +2260,18 @@ $('arcadePersist').onclick = async () => {
   try {
     if (!navigator.storage?.persist) throw Error('Unavailable');
     const granted = (await navigator.storage.persisted()) || (await navigator.storage.persist());
-    showUpdateStatus(
+    showMenuStatus(
+      storageStatus,
       granted
         ? 'Der Browser schützt den Offline-Speicher vor automatischer Bereinigung.'
         : 'Der Browser hat den dauerhaften Speicher nicht freigegeben. Du kannst Spielstände als JSON sichern.'
     );
   } catch {
-    showUpdateStatus('Dieser Browser bietet hier keinen dauerhaften Offline-Speicher an.');
+    showMenuStatus(storageStatus, 'Dieser Browser bietet hier keinen dauerhaften Offline-Speicher an.');
   }
 };
 initialWorker().catch(() =>
-  showUpdateStatus('Offline-Speicherung konnte nicht eingerichtet werden.')
+  showMenuStatus($('arcadeNotice'), 'Offline-Speicherung konnte nicht eingerichtet werden.')
 );
 
 // Shared language settings and onboarding
@@ -2256,10 +2290,14 @@ function applyArcadeLanguage() {
     again: 'Neustart',
     resume: 'Fortsetzen',
     continueRound: 'Fortsetzen',
-    arcadeGameCount: '4 Spiele'
+    menuOptionsTitle: 'Einstellungen'
   };
   for (const [id, label] of Object.entries(labels)) $(id).textContent = tr(label);
   $('menuGear').setAttribute('aria-label', tr('Einstellungen'));
+  $('menuOptionsClose').setAttribute('aria-label', tr('Schliessen'));
+  for (const status of [updateStatus, storageStatus, $('arcadeNotice')]) {
+    if (status.dataset.message) status.textContent = tr(status.dataset.message);
+  }
   $('play').textContent = '▶ ' + tr('Spielen');
   $('skillPlay').textContent = tr('Skill-Modus');
   updateControlButton();
@@ -2277,10 +2315,13 @@ function applyArcadeLanguage() {
   announceStorage();
 }
 $('menuGear').onclick = () => {
-  const options = $('menuOptions');
-  options.hidden = !options.hidden;
-  $('menuGear').setAttribute('aria-expanded', String(!options.hidden));
+  if (menuOptions.open) return;
+  menuOptions.showModal();
+  $('menuGear').setAttribute('aria-expanded', 'true');
 };
+menuOptions.addEventListener('close', () => {
+  $('menuGear').setAttribute('aria-expanded', 'false');
+});
 $('arcadeLanguage').onclick = () => window.arcadeUi.chooseLanguage();
 $('arcadeContentNotice').onclick = () => window.arcadeUi.showContent();
 window.addEventListener('arcadelanguagechange', applyArcadeLanguage);
