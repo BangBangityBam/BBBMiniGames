@@ -548,13 +548,18 @@ function confirmBack() {
   autoInterrupted22 = false;
   if (active && !paused) togglePause();
   let d = document.createElement('dialog');
-  d.innerHTML = `<h2>${ex(5)}</h2><p>${active ? abortText[cfg.lang] : ex(6)}</p><button id=cancel>${ex(7)}</button><button id=yes>${t(6)}</button>`;
+  d.innerHTML = `<h2>${ex(5)}</h2><p>${ex(6)}</p><button id=cancel>${ex(7)}</button><button id=yes>${t(6)}</button>`;
   document.body.append(d);
   let yes = false;
   d.onclose = () => {
     d.remove();
-    if (yes) show('menu');
-    else if (active && !was && paused && !document.hidden && !autoInterrupted22) togglePause();
+    if (yes) {
+      snapshot22(true);
+      show('menu');
+    } else if (active && !was && paused && !document.hidden && !autoInterrupted22) {
+      pause22();
+      trainingPauseUI39();
+    }
   };
   d.querySelector('#cancel').onclick = () => d.close();
   d.querySelector('#yes').onclick = () => {
@@ -584,7 +589,7 @@ function start(m) {
   stopMusic();
   rotationState =
     restoring22 && effective39() === 'rotation'
-      ? migrateRotation(readRun22()?.rotationState) || newRotation()
+      ? migrateRotation(restoring22.rotationState) || newRotation()
       : effective39() === 'rotation'
         ? newRotation()
         : null;
@@ -738,6 +743,7 @@ window.addEventListener('resize', () => {
 document.addEventListener('keydown', (e) => {
   if (
     page === 'game' &&
+    !document.querySelector('dialog[open]') &&
     !e.target.closest?.('input,select,textarea') &&
     ['ArrowLeft', 'ArrowRight', 'Escape'].includes(e.key)
   ) {
@@ -827,23 +833,6 @@ document.addEventListener(
   true
 );
 
-const abortText = [
-  'Your current game will be abandoned.',
-  '当前游戏将被终止。',
-  'Se abandonará la partida actual.',
-  'वर्तमान खेल समाप्त हो जाएगा।',
-  'O jogo atual será abandonado.',
-  '現在のゲームは中断されます。',
-  'Dein aktuelles Spiel wird abgebrochen.',
-  'La partie en cours sera abandonnée.',
-  '현재 게임이 중단됩니다.',
-  'Текущая игра будет прервана.',
-  'Trenutna igra bit će prekinuta.',
-  'Trenutna igra će biti prekinuta.',
-  'Trenutna igra će biti prekinuta.',
-  'Тековната игра ќе биде прекината.',
-  'Your current game will be abandoned.'
-];
 let countLeft = 0,
   countShown = 0;
 function countTick(n) {
@@ -9198,7 +9187,10 @@ updateUnlock22();
 
 // Round snapshots and replay data
 const snapshotKey22 = 'pixelRushRun22';
-let restoring22 = false,
+const trainingRoundKey = 'pixelRushTrainingRound';
+let restoring22 = null,
+  fallbackTrainingRound = null,
+  fallbackSoloRound = null,
   saveAt22 = 0,
   recordFlash22 = false;
 function packReplay22(frames) {
@@ -9244,41 +9236,51 @@ function unpackReplay22(p) {
     };
   });
 }
-function snapshot22() {
-  if (!active || page !== 'game' || variant === 'training') return;
+function snapshot22(leaving = false) {
+  if (!active || page !== 'game' || (variant === 'training' && !leaving)) return;
+  const practice = variant === 'training';
+  let raw;
   try {
-    localStorage.setItem(
-      snapshotKey22,
-      JSON.stringify(
-        seal36({
-          passedObstacles,
-          mode,
-          variant,
-          timeLimit,
-          training,
-          runSkin,
-          runSkinSet,
-          rows,
-          score,
-          player,
-          offset,
-          generated,
-          gap,
-          bg,
-          repeatGap,
-          camouflage,
-          nextCam,
-          nextColor,
-          runSeconds,
-          runRecorded,
-          replayPacked: packReplay22(replayFrames.slice(-2000)),
-          recordFlash22,
-          rotationState
-        })
-      )
+    raw = JSON.stringify(
+      seal36({
+        passedObstacles,
+        mode,
+        variant,
+        timeLimit,
+        training,
+        runSkin,
+        runSkinSet,
+        rows,
+        score,
+        player,
+        offset,
+        generated,
+        gap,
+        bg,
+        repeatGap,
+        camouflage,
+        nextCam,
+        nextColor,
+        runSeconds,
+        runRecorded,
+        replayPacked: packReplay22(practice ? [] : replayFrames.slice(-2000)),
+        recordFlash22,
+        rotationState,
+        countdown: leaving && countLeft > 0 ? countLeft : undefined
+      })
     );
-    rememberValid39();
-  } catch {}
+    if (practice) {
+      sessionStorage.setItem(trainingRoundKey, raw);
+      fallbackTrainingRound = null;
+    } else {
+      localStorage.setItem(snapshotKey22, raw);
+      fallbackSoloRound = null;
+      rememberValid39();
+    }
+  } catch {
+    if (raw && practice) fallbackTrainingRound = raw;
+    else if (raw) fallbackSoloRound = raw;
+  }
 }
 function validRun22(q) {
   const num = (v, min = 0, max = Number.MAX_SAFE_INTEGER) =>
@@ -9304,9 +9306,14 @@ function validRun22(q) {
     (q.passedObstacles === undefined || int(q.passedObstacles, 0, q.score)) &&
     int(q.mode, 0, 4) &&
     ['normal', 'reverse', 'time', 'training', 'rotation'].includes(q.variant) &&
+    (q.countdown === undefined || num(q.countdown, 0, 3)) &&
     (q.variant !== 'rotation' || validRotation(q.rotationState)) &&
     [30, 60, 120].includes(q.timeLimit) &&
     q.training &&
+    (q.variant !== 'training' ||
+      q.training.kind === undefined ||
+      (['normal', 'reverse', 'time', 'rotation'].includes(q.training.kind) &&
+        (q.training.kind !== 'rotation' || validRotation(q.rotationState)))) &&
     num(q.training.speed, 1, 30) &&
     int(q.training.gap, 2, 20) &&
     typeof q.training.cam === 'boolean' &&
@@ -9341,14 +9348,27 @@ function parseRun39(raw, allowMismatch = false) {
   if (!validRun22(q)) throw Error('Invalid run');
   return q;
 }
-function readRun22() {
+function readRun22(practice = false) {
   try {
-    return parseRun39(localStorage.getItem(snapshotKey22), window.pr37Accepted === true);
+    const raw = practice
+      ? fallbackTrainingRound ?? sessionStorage.getItem(trainingRoundKey)
+      : fallbackSoloRound ?? localStorage.getItem(snapshotKey22);
+    const round = parseRun39(raw, !practice && window.pr37Accepted === true);
+    // A legacy solo slot may contain a training round from a previous release.
+    return practice && round?.variant !== 'training' ? null : round;
   } catch {
     return null;
   }
 }
-function clearRun22() {
+function clearRun22(practice = false) {
+  if (practice) {
+    fallbackTrainingRound = null;
+    try {
+      sessionStorage.removeItem(trainingRoundKey);
+    } catch {}
+    return;
+  }
+  fallbackSoloRound = null;
   try {
     localStorage.removeItem(snapshotKey22);
     rememberValid39();
@@ -9356,22 +9376,22 @@ function clearRun22() {
 }
 const start22 = start;
 start = function (m) {
+  const practice = variant === 'training';
   if (
-    variant !== 'training' &&
     !restoring22 &&
-    readRun22() &&
-    !confirm(L('Gespeicherte Runde ersetzen?', 'Replace saved round?'))
+    readRun22(practice) &&
+    !confirm(window.arcadeUi.translate('Pausierte Runde ersetzen?'))
   )
     return;
-  if (variant !== 'training' && !restoring22) clearRun22();
+  if (!restoring22) clearRun22(practice);
   recordFlash22 = false;
   start22(m);
   if (!restoring22) snapshot22();
 };
-function resume22() {
-  let q = readRun22();
+function resume22(practice = false) {
+  let q = readRun22(practice);
   if (!q) return;
-  restoring22 = true;
+  restoring22 = q;
   variant = q.variant;
   timeLimit = q.timeLimit;
   training = q.training;
@@ -9380,7 +9400,7 @@ function resume22() {
     start(q.mode);
   } finally {
     cfg.rounds = rounds;
-    restoring22 = false;
+    restoring22 = null;
   }
   save();
   ({
@@ -9403,13 +9423,17 @@ function resume22() {
     recordFlash22
   } = q);
   passedObstacles = q.passedObstacles ?? Math.max(0, Math.floor((score - 1) / 5));
+  if (q.countdown !== undefined) {
+    countLeft = q.countdown;
+    countTick(Math.ceil(countLeft));
+  }
   skinCache = null;
   sizeBoard();
   snapshot22();
 }
 const finish22 = finishRun;
 finishRun = function (hit) {
-  if (variant !== 'training') clearRun22();
+  clearRun22(variant === 'training');
   finish22(hit);
   let before = cfg.modeUnlock22.slice();
   updateUnlock22();
@@ -9511,8 +9535,6 @@ document.addEventListener(
 );
 const show22 = show;
 show = function (p) {
-  let wasActive = active;
-  if (p === 'menu' && wasActive && variant !== 'training') clearRun22();
   show22(p);
   updateMute16();
   document.querySelector('#music22')?.remove();
@@ -9527,8 +9549,11 @@ show = function (p) {
         .querySelector('nav')
         .insertAdjacentHTML(
           'afterbegin',
-          `<button onclick="resume22()">${L('Spiel fortsetzen', 'Continue game')}</button>`
+          `<button onclick="resume22()">${window.arcadeUi.translate('Fortsetzen')}</button>`
         );
+    if (readRun22(true))
+      addModeContinue(screen.querySelector('nav'), 'Training', () => resume22(true));
+    addLocalContinueButtons(screen.querySelector('nav'));
   }
   if (p === 'choose') {
     let buttons = screen.querySelectorAll('nav button');
@@ -11091,6 +11116,68 @@ draw = function () {
 };
 // Local two-player mode: separate boards and input, shared match clock.
 var localMatch39 = null;
+const suspendedLocalMatches = new Map();
+const localRoundKey = (type) => 'pixelRushLocalRound.' + type;
+function readLocalRound(type) {
+  try {
+    const raw = suspendedLocalMatches.get(type) ?? sessionStorage.getItem(localRoundKey(type));
+    if (!raw || raw.length > 100000) return null;
+    const round = unseal36(JSON.parse(raw));
+    if (
+      round.type !== type ||
+      !['normal', 'rotation', 'reverse', 'time30', 'time60', 'time120'].includes(round.kind) ||
+      !Number.isInteger(round.mode) || round.mode < 0 || round.mode > 4 ||
+      !Array.isArray(round.boards) || round.boards.length !== 2 ||
+      !round.boards.every((board) =>
+        Array.isArray(board.rows) &&
+        board.rows.length >= 6 &&
+        board.rows.length <= 14 &&
+        typeof board.skin === 'string' &&
+        Number.isFinite(board.offset)
+      ) ||
+      !Array.isArray(round.skins) || round.skins.length !== 2 ||
+      !Number.isFinite(round.elapsed) ||
+      !Number.isFinite(round.count) ||
+      !validRotation(round.rotation)
+    )
+      return null;
+    return round;
+  } catch {
+    return null;
+  }
+}
+function suspendLocalRound(match) {
+  const { type, kind, mode, skins, boards, lives, count, elapsed, rotation, nextRotation } = match;
+  const raw = JSON.stringify(seal36({
+    type, kind, mode, skins, lives, count, elapsed, rotation, nextRotation,
+    boards: boards.map(({ canvas, context, unit, ...board }) => board)
+  }));
+  suspendedLocalMatches.set(type, raw);
+  try {
+    sessionStorage.setItem(localRoundKey(type), raw);
+  } catch {}
+}
+function clearLocalRound(type) {
+  suspendedLocalMatches.delete(type);
+  try {
+    sessionStorage.removeItem(localRoundKey(type));
+  } catch {}
+}
+function addModeContinue(menu, label, resume) {
+  const button = document.createElement('button');
+  button.textContent = window.arcadeUi.translate('Fortsetzen') + ' · ' + label;
+  button.onclick = resume;
+  menu.prepend(button);
+}
+function addLocalContinueButtons(menu) {
+  for (const [type, label] of [['versus', 'VERSUS'], ['coop', 'CO-OP']]) {
+    if (!readLocalRound(type)) continue;
+    addModeContinue(menu, label, () => {
+      const round = readLocalRound(type);
+      if (round) localStart39(type, round, round);
+    });
+  }
+}
 function localSetup39(type) {
   show('modes');
   screen.innerHTML =
@@ -11142,8 +11229,7 @@ function localBoard39(skin) {
 }
 
 // Local co-op and versus match lifecycle
-function localStart39(type, opts) {
-  if (localMatch39) cancelAnimationFrame(localMatch39.frame);
+function localStart39(type, opts, saved = null) {
   let k = opts?.kind || document.querySelector('#localKind39').value,
     m = opts?.mode ?? +document.querySelector('#localDifficulty39').value,
     skins = opts?.skins || [0, 1].map((i) => document.querySelector('#localSkin' + i).value);
@@ -11158,6 +11244,13 @@ function localStart39(type, opts) {
     )
   )
     return;
+  if (
+    !saved && readLocalRound(type) &&
+    !confirm(window.arcadeUi.translate('Pausierte Runde ersetzen?'))
+  )
+    return;
+  clearLocalRound(type);
+  if (localMatch39) cancelAnimationFrame(localMatch39.frame);
   show('modes');
   page = 'local39';
   document.body.classList.add('playing', 'local39');
@@ -11174,6 +11267,7 @@ function localStart39(type, opts) {
     elapsed: 0,
     rotation: newRotation(),
     nextRotation: rotationInterval() * 5,
+    ...saved,
     ended: false
   };
   screen.innerHTML = `<div id=localHud39><span id=localScore39></span><button id=localPause39 onclick="localToggle39()">Ⅱ</button><button onclick="localExit39()">${t(6)}</button></div><div id=localBoards39>${[0, 1].map((i) => `<section><div class=localField39><canvas id=localCanvas${i}></canvas><div class=localCover39></div></div><div class=localControls39><button onpointerdown="event.preventDefault();localMove39(${i},-1)">◀</button><button onpointerdown="event.preventDefault();localMove39(${i},1)">▶</button></div></section>`).join('')}</div><div id=localCount39></div><div id=localOrientation41>${L('Bitte drehe dein Gerät ins Querformat.', 'Please rotate your device to landscape.')}<button onclick="localExit39()">${t(6)}</button></div>`;
@@ -11374,11 +11468,12 @@ function localExit39() {
   if (!match) return;
   const wasPaused = match.paused;
   if (!wasPaused) localToggle39();
-  const message = 'Runde beenden und zur Modusauswahl zurückkehren?';
+  const message = 'Runde pausieren und zur Modusauswahl zurückkehren?';
   if (!confirm(window.arcadeUi.translate(message))) {
     if (!wasPaused && !document.hidden && !localPortrait41()) localToggle39();
     return;
   }
+  if (!match.ended) suspendLocalRound(match);
   cancelAnimationFrame(match.frame);
   localMatch39 = null;
   localUnlock41();
@@ -11406,6 +11501,7 @@ function localFinish39(q) {
 const localModes39 = extraModes;
 extraModes = function () {
   localModes39();
+  addLocalContinueButtons(screen);
   screen
     .querySelector('button:last-child')
     .insertAdjacentHTML(

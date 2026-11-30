@@ -3,15 +3,15 @@ const scope = new URL(self.registration.scope);
 const prefix = 'mini-arcade-v1:' + scope.pathname + ':';
 const CACHE = prefix + VERSION;
 const DIGESTS = {
-  "./index.html": "dbd9f43839c41b96e03d23aad47c68127bfd568ad940b30c3b541ec3dc0bae88",
-  "./pixel-rush.html": "fb62e631db316272b2aa4f4d492bbf4aec3fcd2a1ac8c95afe1d91c45a367e9e",
+  "./index.html": "899baaffde9d17e5b563c9a08056498a0abf7015ed01a863b44de559707128fc",
+  "./pixel-rush.html": "69b1c32793468350b4c7396d78412056e00c51029227ad9abb98e3a1917df0af",
   "./manifest.json": "273040fbbe9d504e98cf75e7b57c49d14a72e26f763617ae62402cb1538d1c2f",
   "./icon-192.png": "e9a5d552266a64db0c75beddcbb83b1344394170ef84cd5257e9d7349493e4d4",
   "./icon-512.png": "80dbdba41e4aa91bee83986037ccebf83367533def6bdd0e34db63c6bb043957",
-  "./arcade.js?v=2.3.32": "e4b265650d4ebb21d5cb3a991e673fe5b79a681be9feb072cb418756c1b3851c",
-  "./arcade-preferences.js?v=2.3.32": "10fd42beca76802c77aa29659719e11820dc8a469b49214c31dfcc58b87abfb8",
-  "./startup37.js?v=2.3.32": "749b1190fe7b9e9e6f734acacce6a1852e04a042575fb5b76eac23b35b71f84c",
-  "./game.js?v=2.3.32": "77ed19d0c5ba411b3746cba517d400b60ae09e35cf9983b22ab8270da9ac4c2a"
+  "./arcade.js?v=2.3.32": "a5752bfacad12c38ace64e4930f82c28baa1d71333b4baa2d73dbff57499c769",
+  "./arcade-preferences.js?v=2.3.32": "73479d3be6d6079c37af1308feb45ae9b49282c26f5e9950d4fa0e8d3c859659",
+  "./startup37.js?v=2.3.32": "c052384e6acb08cfb0914e71617927651291dedc8b8f57a6f99dd9a1133b0911",
+  "./game.js?v=2.3.32": "6f653ccfe6756d85e4774d89144f2ec3a78ce171677b29258e79666603e2ab52"
 };
 const urlFor = (path) => new URL(path, scope).href;
 const assets = new Map(Object.entries(DIGESTS).map(([path, digest]) => [urlFor(path), digest]));

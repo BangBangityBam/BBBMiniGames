@@ -2455,18 +2455,60 @@
       'Сè уште нема рекорди'
     ],
     [
-      'Runde beenden und zur Modusauswahl zurückkehren?',
-      'End the round and return to mode selection?',
-      '结束本局并返回模式选择？',
-      '¿Terminar la partida y volver a la selección de modo?',
-      'राउंड खत्म करके मोड चयन पर लौटें?',
-      'Terminar a ronda e voltar à seleção de modo?',
-      'ラウンドを終了してモード選択に戻りますか？',
-      'Terminer la partie et revenir au choix du mode ?',
-      '라운드를 종료하고 모드 선택으로 돌아갈까요?',
-      'Завершить раунд и вернуться к выбору режима?',
-      'Završiti rundu i vratiti se na odabir načina igre?',
-      'Да се заврши рундата и да се вратиме на изборот на режим?'
+      'Runde pausieren und zum Spielmenü zurückkehren?',
+      'Pause the round and go back to the game menu?',
+      '暂停本局并返回游戏菜单？',
+      '¿Pausar la partida y volver al menú del juego?',
+      'राउंड रोककर खेल मेनू पर लौटें?',
+      'Pausar a ronda e voltar ao menu do jogo?',
+      'ラウンドを一時停止してゲームメニューに戻りますか？',
+      'Mettre la partie en pause et revenir au menu du jeu ?',
+      '라운드를 일시 중지하고 게임 메뉴로 돌아갈까요?',
+      'Приостановить раунд и вернуться в меню игры?',
+      'Pauzirati rundu i vratiti se u izbornik igre?',
+      'Да се паузира рундата и да се вратиме во менито на играта?'
+    ],
+    [
+      'Pausierte Runde ersetzen?',
+      'Replace the paused round?',
+      '替换已暂停的对局？',
+      '¿Reemplazar la partida pausada?',
+      'रोकी गई राउंड बदलें?',
+      'Substituir a ronda pausada?',
+      '一時停止中のラウンドを置き換えますか？',
+      'Remplacer la partie en pause ?',
+      '일시 중지된 라운드를 바꿀까요?',
+      'Заменить приостановленный раунд?',
+      'Zamijeniti pauziranu rundu?',
+      'Да се замени паузираната рунда?'
+    ],
+    [
+      'Aktuelle Runde beenden und neu starten?',
+      'End the current round and start over?',
+      '结束当前对局并重新开始？',
+      '¿Terminar la partida actual y volver a empezar?',
+      'मौजूदा राउंड रोककर फिर से शुरू करें?',
+      'Terminar a ronda atual e começar de novo?',
+      '現在のラウンドを一時停止してやり直しますか？',
+      'Terminer la partie en cours et recommencer ?',
+      '현재 라운드를 일시 중지하고 다시 시작할까요?',
+      'Завершить текущий раунд и начать заново?',
+      'Završiti trenutačnu rundu i početi ispočetka?',
+      'Да се заврши тековната рунда и да се почне одново?'
+    ],
+    [
+      'Runde pausieren und zur Modusauswahl zurückkehren?',
+      'Pause the round and return to mode selection?',
+      '暂停本局并返回模式选择？',
+      '¿Pausar la partida y volver a la selección de modo?',
+      'राउंड रोककर मोड चयन पर लौटें?',
+      'Pausar a ronda e voltar à seleção de modo?',
+      'ラウンドを一時停止してモード選択に戻りますか？',
+      'Mettre la partie en pause et revenir au choix du mode ?',
+      '라운드를 일시 중지하고 모드 선택으로 돌아갈까요?',
+      'Приостановить раунд и вернуться к выбору режима?',
+      'Pauzirati rundu i vratiti se na odabir načina igre?',
+      'Да се паузира рундата и да се вратиме на изборот на режим?'
     ]
   ];
   const notices = [

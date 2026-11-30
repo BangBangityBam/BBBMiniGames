@@ -387,6 +387,70 @@ function backupControls(a) {
 }
 
 // Navigation and round controls
+const suspendedRounds = new Map();
+
+function suspendRound() {
+  const round = {
+    run,
+    t,
+    p,
+    bots,
+    tiles,
+    history,
+    shadows,
+    hazards,
+    nextDrop,
+    nextShadow,
+    nextHazard,
+    nextTrick,
+    reverse,
+    swap,
+    noticeUntil,
+    countdown,
+    grid,
+    acc,
+    moving
+  };
+  suspendedRounds.set(mode, round);
+  try {
+    const data = JSON.stringify(round);
+    sessionStorage.setItem(key() + '.round', JSON.stringify({ data, check: checksum(data) }));
+  } catch {}
+}
+
+function readSuspendedRound() {
+  if (suspendedRounds.has(mode)) return suspendedRounds.get(mode);
+  try {
+    const { data, check } = JSON.parse(sessionStorage.getItem(key() + '.round'));
+    if (typeof data !== 'string' || data.length > maximumBackupSize || checksum(data) !== check)
+      return null;
+    const round = JSON.parse(data);
+    if (
+      !variants[mode].includes(round.run?.variant) ||
+      !difficulties.includes(round.run.difficulty) ||
+      !Number.isFinite(round.t) || round.t < 0 ||
+      !Number.isFinite(round.p?.x) ||
+      !Number.isFinite(round.p?.y) ||
+      !Number.isInteger(round.grid) ||
+      round.grid < 1 || round.grid > 20 ||
+      round.tiles?.length !== round.grid * round.grid ||
+      !['bots', 'tiles', 'history', 'shadows', 'hazards'].every((name) => Array.isArray(round[name]))
+    )
+      return null;
+    suspendedRounds.set(mode, round);
+    return round;
+  } catch {
+    return null;
+  }
+}
+
+function clearSuspendedRound() {
+  suspendedRounds.delete(mode);
+  try {
+    sessionStorage.removeItem(key() + '.round');
+  } catch {}
+}
+
 function stop() {
   stopMenuMusic();
   $('pauseSettings')?.remove();
@@ -407,6 +471,7 @@ function screen(which) {
   window.scrollTo(0, 0);
   $('back').textContent = backLabel(which);
   $('sub').hidden = which !== 'sub';
+  if (which === 'sub') $('continueRound').hidden = !readSuspendedRound();
   $('panel').hidden = which !== 'panel';
   c.hidden = which !== 'play';
   $('actions').hidden = which !== 'play';
@@ -455,6 +520,8 @@ $('back').onclick = () => {
     $('title').textContent = 'Mini Arcade';
     scheduleDailyCheck();
   } else {
+    if (!confirmRoundAction('Runde pausieren und zum Spielmenü zurückkehren?')) return;
+    if (paused) suspendRound();
     stop();
     screen('sub');
     $('score').textContent = '';
@@ -810,6 +877,8 @@ function beep(freq = 440) {
   } catch {}
 }
 function start() {
+  if (readSuspendedRound() && !confirm(tr('Pausierte Runde ersetzen?'))) return;
+  clearSuspendedRound();
   stop();
   run = { ...cfg, factor: difficultyFactors[difficulties.indexOf(cfg.difficulty)] };
   if (!run.custom) {
@@ -833,14 +902,10 @@ function start() {
       run[k] = d[k];
   }
   if (run.sound) beep();
-  background = document.createElement('canvas');
-  background.width = background.height = 360;
-  backdrop(background.getContext('2d'), run, 360, 360);
   scoreText = '';
   $('score').textContent = '';
   t = 0;
   countdown = 3;
-  last = paintAt = performance.now();
   acc = 0;
   p = { x: 180, y: 180 };
   grid = +run.arena;
@@ -861,12 +926,46 @@ function start() {
   nextTrick = 8;
   reverse = swap = false;
   noticeUntil = 0;
-  running = true;
-  screen('play');
-  $('resume').hidden = true;
-  $('pause').hidden = false;
-  frame = requestAnimationFrame(loop);
+  openRound();
 }
+function openRound() {
+  background = document.createElement('canvas');
+  background.width = background.height = 360;
+  backdrop(background.getContext('2d'), run, 360, 360);
+  $('score').textContent = scoreText = '';
+  paused = true;
+  screen('play');
+  $('resume').click();
+  paint();
+}
+$('continueRound').onclick = () => {
+  const round = readSuspendedRound();
+  if (!round) return;
+  clearSuspendedRound();
+  ({
+    run,
+    t,
+    p,
+    bots,
+    tiles,
+    history,
+    shadows,
+    hazards,
+    nextDrop,
+    nextShadow,
+    nextHazard,
+    nextTrick,
+    reverse,
+    swap,
+    noticeUntil,
+    countdown,
+    grid,
+    acc,
+    moving
+  } = round);
+  updateRoundPresentation();
+  openRound();
+};
 function end(msg, win = false) {
   const previous = allRecords().reduce(
     (best, r) =>
@@ -922,10 +1021,25 @@ $('resume').onclick = () => {
   frame = requestAnimationFrame(loop);
 };
 $('again').onclick = () => {
-  $('pauseSettings')?.remove();
-  start();
+  if (confirmRoundAction('Aktuelle Runde beenden und neu starten?')) start();
 };
+function confirmRoundAction(message) {
+  if (!running && !paused) return true;
+  const wasRunning = running;
+  if (wasRunning) $('pause').click();
+  if (confirm(tr(message))) return true;
+  if (wasRunning && !document.hidden) $('resume').click();
+  return false;
+}
 function returnToPausedRound() {
+  updateRoundPresentation();
+  backdrop(background.getContext('2d'), run, 360, 360);
+  apply();
+  screen('play');
+  paint();
+  $('resume').focus({ preventScroll: true });
+}
+function updateRoundPresentation() {
   // Presentation and effects can change immediately; game rules are set when a round starts.
   for (const key of [
     'control',
@@ -944,11 +1058,6 @@ function returnToPausedRound() {
   ]) {
     run[key] = cfg[key];
   }
-  backdrop(background.getContext('2d'), run, 360, 360);
-  apply();
-  screen('play');
-  paint();
-  $('resume').focus({ preventScroll: true });
 }
 
 // Keyboard and pointer input
@@ -1638,6 +1747,7 @@ function applyArcadeLanguage() {
     pause: 'Pause',
     again: 'Neustart',
     resume: 'Fortsetzen',
+    continueRound: 'Fortsetzen',
     arcadeGameCount: '4 Spiele'
   };
   for (const [id, label] of Object.entries(labels)) $(id).textContent = tr(label);
