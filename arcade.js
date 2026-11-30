@@ -1504,6 +1504,8 @@ function refreshSharedAvatars() {
     const next = [first, localStorage.getItem('miniArcade.avatar.1') || first];
     next.forEach((src, i) => { if (src !== sharedAvatarSources[i]) sharedAvatarCache.delete(i); });
     sharedAvatarSources = next;
+    const fallback = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="white"/></svg>');
+    next.forEach((src, i) => { const img = $('menuAvatar' + i); if (img) img.src = src || fallback; });
   } catch {}
 }
 refreshSharedAvatars();
@@ -2093,7 +2095,7 @@ function paintHazards(collection = hazards, viewer = 0) {
 }
 
 // Shared offline updates and version display
-const releaseVersion = '2.3.35';
+const releaseVersion = '2.3.36';
 const currentWorker = './sw.js?v=' + releaseVersion;
 const updateButton = $('arcadeUpdate');
 const updateStatus = $('updateStatus');
@@ -2257,6 +2259,7 @@ function applyArcadeLanguage() {
     arcadeGameCount: '4 Spiele'
   };
   for (const [id, label] of Object.entries(labels)) $(id).textContent = tr(label);
+  $('menuGear').setAttribute('aria-label', tr('Einstellungen'));
   $('play').textContent = '▶ ' + tr('Spielen');
   $('skillPlay').textContent = tr('Skill-Modus');
   updateControlButton();
@@ -2273,6 +2276,11 @@ function applyArcadeLanguage() {
   if (!$('game').hidden) $('back').textContent = backLabel($('game').dataset.screen);
   announceStorage();
 }
+$('menuGear').onclick = () => {
+  const options = $('menuOptions');
+  options.hidden = !options.hidden;
+  $('menuGear').setAttribute('aria-expanded', String(!options.hidden));
+};
 $('arcadeLanguage').onclick = () => window.arcadeUi.chooseLanguage();
 $('arcadeContentNotice').onclick = () => window.arcadeUi.showContent();
 window.addEventListener('arcadelanguagechange', applyArcadeLanguage);
