@@ -1,23 +1,26 @@
-const VERSION = '2.3.37';
+const VERSION = '2.3.38';
 const scope = new URL(self.registration.scope);
 const prefix = 'mini-arcade-v1:' + scope.pathname + ':';
 const CACHE = prefix + VERSION;
 const DIGESTS = {
-  "./index.html": "ccdefe777e43695f3cf301c72ce861050ba48cd94d0d2d5bae42063b7b50358e",
-  "./pixel-rush.html": "dd4c0bc4c858ed49aeeffc1924d810deaaa7f4d38d9e7996689caa774e333117",
-  "./repair.html": "63f209c415b07cf5bd56f149496b75aa0148b89102f4532047211a56f5214db8",
+  "./index.html": "0757e3c2b73be2b9989d3b697cd155cc494b1312b726fad84d9e40e754932bbe",
+  "./pixel-rush.html": "474f1617eddd70af18ab6f8e7e822c8aca64c0595f0fad3cb1784a8fb6c13280",
+  "./characters.html": "d65c20cd37d5d53a552b385535bf0704afaa7719a190f2db1ac2f7a9214d3834",
+  "./repair.html": "7084135af1acdb901c86bc850e154199d0e6e36c5d1490bb78526f9286f66912",
   "./manifest.json": "273040fbbe9d504e98cf75e7b57c49d14a72e26f763617ae62402cb1538d1c2f",
   "./icon-192.png": "e9a5d552266a64db0c75beddcbb83b1344394170ef84cd5257e9d7349493e4d4",
   "./icon-512.png": "80dbdba41e4aa91bee83986037ccebf83367533def6bdd0e34db63c6bb043957",
-  "./arcade.js?v=2.3.37": "cf320730b0d8b922e2e253cf81c5499b24effae68c4ec7d0fab8412a8f3e01da",
-  "./arcade-preferences.js?v=2.3.37": "f3788f55b96ce8dcb572cb9d1fb08c9d02a45042d82697feecae159e1190c2f9",
-  "./startup37.js?v=2.3.37": "638c3ed4abd9dfc1c43a06fe699e272470a04dca54c95b2e7b37b96ac5da52b9",
-  "./game.js?v=2.3.37": "c25c903872ca9594c54cb1314cacac99943cbe5ad19a88b68bc0e1203fe4ea97"
+  "./pixel-rush.css?v=2.3.38": "c60d8172313ac3ff56153650d724a53d073f21a46ca14278acb49d481b5c862e",
+  "./arcade.js?v=2.3.38": "2ccc4538ed390bd170f00bb1fbab70ce0f4196d35e907d6e06c4ad5d3d4458a8",
+  "./arcade-preferences.js?v=2.3.38": "f7df8070c2006e985bf4c65258fbb6269a9678415e37f2ffff10ef7a4d4243e6",
+  "./startup37.js?v=2.3.38": "3c3dfba8d131eaa237ee718230d597d074938e5be9dd3d74307fe54668dfb4aa",
+  "./game.js?v=2.3.38": "fc4ebf81725164ecde231eae12a24c98ba45eb72dc10e34965d1a28cd9b8c9f3"
 };
 const urlFor = (path) => new URL(path, scope).href;
 const assets = new Map(Object.entries(DIGESTS).map(([path, digest]) => [urlFor(path), digest]));
 const shell = urlFor('./index.html');
 const pixelShell = urlFor('./pixel-rush.html');
+const characterShell = urlFor('./characters.html');
 const repairShell = urlFor('./repair.html');
 
 // Verify the release before activating its cache
@@ -141,6 +144,8 @@ self.addEventListener('fetch', (event) => {
       event.respondWith(Response.redirect(pixelShell));
     } else if (url.pathname === new URL(pixelShell).pathname) {
       event.respondWith(releaseAsset(pixelShell));
+    } else if (url.pathname === new URL(characterShell).pathname) {
+      event.respondWith(releaseAsset(characterShell));
     } else if (url.pathname === new URL(repairShell).pathname) {
       event.respondWith(releaseAsset(repairShell));
     } else if (url.pathname === scope.pathname || url.pathname === new URL(shell).pathname) {
@@ -149,7 +154,7 @@ self.addEventListener('fetch', (event) => {
   } else if (assets.has(url.href)) {
     event.respondWith(releaseAsset(url.href));
   } else if (
-    ['arcade-preferences.js', 'arcade.js', 'game.js', 'startup37.js'].some(
+    ['arcade-preferences.js', 'arcade.js', 'game.js', 'startup37.js', 'pixel-rush.css'].some(
       (file) => url.pathname === new URL(file, scope).pathname
     )
   ) {

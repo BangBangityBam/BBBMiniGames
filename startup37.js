@@ -1,9 +1,14 @@
 (async () => {
-  const version = '2.3.37';
-  const expectedHash = 'c25c903872ca9594c54cb1314cacac99943cbe5ad19a88b68bc0e1203fe4ea97';
+  const version = '2.3.38';
+  const expectedHash = 'fc4ebf81725164ecde231eae12a24c98ba45eb72dc10e34965d1a28cd9b8c9f3';
   const scriptURL = './game.js?v=' + version;
   if (window.arcadeUi?.selectedLanguage() === null) {
     location.replace('./index.html?language=1');
+    return;
+  }
+  if (!document.body.classList.contains('character-page') &&
+      new URLSearchParams(location.search).get('characters') === '1') {
+    location.replace('./characters.html');
     return;
   }
   const keys = ['pixelRush', 'pixelRushRun22'];
@@ -297,7 +302,7 @@
   script.onerror = () => {
     const retry = document.createElement('button');
     retry.textContent = '↻';
-    retry.setAttribute('aria-label', 'Reload Pixel Rush');
+    retry.setAttribute('aria-label', 'Reload');
     retry.onclick = () => location.reload();
     document.querySelector('#screen').append(retry);
   };

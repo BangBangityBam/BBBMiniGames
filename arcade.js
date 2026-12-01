@@ -647,6 +647,7 @@ function screen(which) {
   $('panel').hidden = which !== 'panel';
   c.hidden = which !== 'play';
   $('actions').hidden = which !== 'play';
+  $('soloControls').hidden = which !== 'play';
   $('controlSetting').hidden = which !== 'play';
   sync();
   syncMenuMusic();
@@ -800,7 +801,7 @@ $('settings').onclick = () => {
   field(appearance, 'FPS', 'fps', ['30', '60', '90', '120', 'max']);
   button(appearance, 'Charaktereditor', () => {
     if (paused) suspendRound();
-    location.href = './pixel-rush.html?characters=1';
+    location.href = './characters.html';
   });
   button(appearance, 'Theme-Editor', () => editor(true));
   field(appearance, 'Zentraler Charakter', 'useSharedAvatar', check);
@@ -1150,7 +1151,8 @@ function chooseSkillRound() {
   const a = panel('Skill-Modus');
   for (const skill of soloSkills[mode]) {
     if (skill === 'swapEnemy' && cfg.variant === 'Endless') continue;
-    button(a, skillNames[skill], () => start(skill));
+    const choice = button(a, skillNames[skill], () => start(skill));
+    window.arcadeUi.skillChoice(choice, skill);
   }
   button(a, 'Spielmenü', () => screen('sub'));
 }
@@ -1162,9 +1164,24 @@ function useSoloSkill() {
   else if (mode === 2) activateFocus(state, hazards, t);
   updateSkillButton();
 }
-function updateSkillControl(button, label, disabled) {
-  if (button.textContent !== label) button.textContent = label;
-  if (button.disabled !== disabled) button.disabled = disabled;
+const updateSkillControl = window.arcadeUi.updateSkillControl;
+
+function playerSkillSelect(menu, player, skills) {
+  const label = document.createElement('label');
+  label.textContent = `P${player + 1} · ${tr('Skill')} `;
+  const select = document.createElement('select');
+  select.id = 'match-skill-' + player;
+  for (const skill of skills) select.add(new Option(tr(skillNames[skill]), skill));
+  label.append(select);
+  menu.append(label);
+  window.arcadeUi.describeSkillSelect(select);
+  return select;
+}
+
+function explainFixedSkill(menu, id) {
+  const description = document.createElement('div');
+  window.arcadeUi.skillChoice(description, id);
+  menu.append(description);
 }
 
 function updateSkillButton() {
@@ -1178,8 +1195,9 @@ function updateSkillButton() {
     (mode === 1 && state.skill !== 'reveal' && !shadows?.length);
   const used = state.used || (state.skill === 'erase' && state.readyAt > 0);
 
-  const label = tr(skillNames[state.skill]) + (used ? ' · —' : remaining > 0 ? ' · ' + Math.ceil(remaining) + ' s' : '');
-  updateSkillControl(b, label, Boolean(!running || countdown > 0 || used || remaining > 0 || unavailable));
+  updateSkillControl(b, state.skill, {
+    remaining, used, disabled: Boolean(!running || countdown > 0 || used || remaining > 0 || unavailable)
+  });
 }
 $('soloSkill').onclick = useSoloSkill;
 $('skillPlay').onclick = chooseSkillRound;
@@ -1416,6 +1434,7 @@ function sync() {
 }
 function updateControlButton() {
   const button = $('control');
+  $('soloControls').dataset.side = (running || paused ? run?.side : cfg?.side) || 'left';
   const pad = (run && (running || paused) ? run.control : cfg?.control) === 'pad';
   button.value = pad ? 'pad' : 'joy';
   button.setAttribute('aria-pressed', String(pad));
@@ -2116,7 +2135,7 @@ function paintHazards(collection = hazards, viewer = 0) {
 }
 
 // Shared offline updates and version display
-const releaseVersion = '2.3.37';
+const releaseVersion = '2.3.38';
 const currentWorker = './sw.js?v=' + releaseVersion;
 const updateButton = $('arcadeUpdate');
 const menuOptions = $('menuOptions');
@@ -2290,7 +2309,8 @@ function applyArcadeLanguage() {
     again: 'Neustart',
     resume: 'Fortsetzen',
     continueRound: 'Fortsetzen',
-    menuOptionsTitle: 'Einstellungen'
+    menuOptionsTitle: 'Einstellungen',
+    menuCharacterLabel: 'Charaktere'
   };
   for (const [id, label] of Object.entries(labels)) $(id).textContent = tr(label);
   $('menuGear').setAttribute('aria-label', tr('Einstellungen'));
@@ -2403,7 +2423,7 @@ function makeLocalClock(step, render) {
   }
   return { play, stop };
 }
-function appendLocalControls(cell, settings, keys, directions, active) {
+function appendLocalControls(cell, settings, keys, directions, active, actions) {
   const shell = document.createElement('div');
   shell.className = 'match-input';
   cell.append(shell);
@@ -2416,7 +2436,7 @@ function appendLocalControls(cell, settings, keys, directions, active) {
   stick.textContent = tr('Joystick');
   stick.style.setProperty('--match-control-size', settings.size / 100);
   for (const [symbol, index, label] of [['', -1], ['▲', 2, 'Nach oben'], ['', -1],
-      ['◀', 0, 'Nach links'], ['▼', 3, 'Nach unten'], ['▶', 1, 'Nach rechts']]) {
+      ['←', 0, 'Nach links'], ['▼', 3, 'Nach unten'], ['→', 1, 'Nach rechts']]) {
     if (index < 0) {
       pad.append(document.createElement('span'));
       continue;
@@ -2476,12 +2496,29 @@ function appendLocalControls(cell, settings, keys, directions, active) {
     switcher.setAttribute('aria-pressed', String(usePad));
   }
   const switcher = button(shell, 'Touch-Steuerung', () => toggle(pad.hidden));
-  shell.append(stick, pad);
-  shell.style.opacity = settings.opacity / 100;
+  const row = document.createElement('div');
+  row.className = 'match-control-row';
+  row.append(stick, pad, actions);
+  shell.append(row);
+  pad.style.opacity = stick.style.opacity = settings.opacity / 100;
   pad.style.setProperty('--match-control-size', settings.size / 100);
   toggle(settings.control === 'pad');
   return resetControl;
 }
+
+function matchSkillActions() {
+  const actions = document.createElement('div');
+  actions.className = 'match-skill-actions';
+  return actions;
+}
+
+function appendMatchFooter(root) {
+  const footer = document.createElement('div');
+  footer.className = 'match-footer';
+  root.append(footer);
+  return footer;
+}
+
 function localDirection(keys, stick) {
   const has = k => keys.has('k' + k) || keys.has('t' + k);
   return keys.size ? [+has(1) - +has(0), +has(3) - +has(2)] : stick;
@@ -2532,12 +2569,7 @@ trustEntryObserver.observe($('sub'), {attributes:true, attributeFilter:['hidden'
 trustVersusEntry.hidden = true;
 trustVersusEntry.onclick = () => {
   const menu = panel('Trust Your Eyes · Versus');
-  const selections = [0,1].map(i => {
-    const label = document.createElement('label'); label.textContent = `P${i+1} · ${tr('Skill')} `;
-    const select = document.createElement('select');
-    for (const skill of ['focus','confusion']) { const option = document.createElement('option'); option.value=skill; option.textContent=tr(skillNames[skill]); select.append(option); }
-    label.append(select); menu.append(label); return select;
-  });
+  const selections = [0, 1].map(i => playerSkillSelect(menu, i, ['focus', 'confusion']));
   const record = document.createElement('p');
   const matches = matchResults(2, 'versus').filter(result =>
     result.difficulty === cfg.difficulty && result.variant === cfg.variant);
@@ -2571,6 +2603,7 @@ function loadTrustRound(coop) {
 }
 trustCoopEntry.onclick = () => {
   const menu = panel('Trust Your Eyes · CO-OP');
+  explainFixedSkill(menu, 'focus');
   const saved = loadTrustRound(true);
   if (saved) button(menu, 'Fortsetzen', () => startTrustVersus(saved.skills, true, saved));
   button(menu, 'Spielen', () => startTrustVersus(['focus', 'focus'], true));
@@ -2582,8 +2615,12 @@ function startTrustVersus(skills, coop = false, saved = null) {
   const host = panel('Trust Your Eyes · ' + (coop ? 'CO-OP' : 'Versus'));
   let lives = saved?.lives ?? 3;
   const scores = saved?.scores ?? [0,0];
-  const root = document.createElement('div'); host.append(root);
-  const status = document.createElement('p'); root.append(status);
+  const root = document.createElement('div');
+  root.className = 'live-match trust-match';
+  host.append(root);
+  const status = document.createElement('p');
+  status.className = 'match-status';
+  root.append(status);
   const layout = document.createElement('div'); layout.className = 'match-columns'; root.append(layout);
   const factor = rules.factor;
   const players = skills.map((skill,i)=>({x:180,y:180,skill,readyAt:0,next:1,nextTrick:8/factor,reverse:false,swap:false,alive:true,invulnerableUntil:0,...saved?.players?.[i],keys:new Set()}));
@@ -2607,18 +2644,31 @@ function startTrustVersus(skills, coop = false, saved = null) {
   const keySets = [['KeyA','KeyD','KeyW','KeyS'],['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']];
   function use(i) { if (!active() || !players[i].alive) return; const p=players[i]; if(p.skill==='focus') activateFocus(p,boards[i],clock); else activateConfusion(p,i,1-i,clock,boards,factor); }
   const views=players.map((p,i)=>{
-    const cell=document.createElement('div'); cell.style.minWidth='0'; layout.append(cell);
-    const title=document.createElement('div'); title.textContent=`P${i+1}`; cell.append(title);
-    const canvas=document.createElement('canvas'); canvas.width=canvas.height=360; canvas.style.cssText='display:block;width:100%;height:auto;max-height:48dvh;object-fit:contain'; cell.append(canvas);
-    const resetControl = appendLocalControls(cell, rules, p.keys, sticks[i], active);
-    const skillButton=button(cell,skillNames[p.skill],()=>use(i)); skillButton.style.cssText='width:100%;min-width:0;overflow-wrap:anywhere';
+    const cell = document.createElement('div');
+    cell.className = 'trust-player';
+    layout.append(cell);
+    const title = document.createElement('div');
+    title.textContent = `P${i+1}`;
+    title.className = 'match-player';
+    cell.append(title);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 360;
+    canvas.className = 'match-field';
+    cell.append(canvas);
+    const actions = matchSkillActions();
+    const skillButton = button(actions, skillNames[p.skill], () => use(i));
+    const resetControl = appendLocalControls(cell, rules, p.keys, sticks[i], active, actions);
     const intel = document.createElement('canvas');
     intel.width = intel.height = 360;
     intel.style.cssText = 'display:block;width:100%;height:auto;max-height:22dvh;object-fit:contain';
+    const intelBox = document.createElement('div');
+    intelBox.className = 'match-intel';
+    intelBox.hidden = coop || p.skill !== 'confusion';
     const intelLabel = document.createElement('div');
     intelLabel.textContent = `${tr('Attrappe')} → P${2-i}`;
-    intelLabel.hidden = intel.hidden = coop || p.skill !== 'confusion';
-    cell.append(intelLabel, intel);
+    intel.setAttribute('aria-label', intelLabel.textContent);
+    intelBox.append(intelLabel, intel);
+    cell.append(intelBox);
     return {g:canvas.getContext('2d'),skillButton,intel: intel.getContext('2d'), resetControl};
   });
   const timer = makeLocalClock((dt) => {
@@ -2641,7 +2691,8 @@ function startTrustVersus(skills, coop = false, saved = null) {
       render();
     } else timer.play();
   }
-  const pauseButton = button(root, 'Pause', () => setPaused(!paused));
+  const footer = appendMatchFooter(root);
+  const pauseButton = button(footer, 'Pause', () => setPaused(!paused));
   function checkpoint() {
     lastSaved = clock;
     const key = trustSaveKey(coop);
@@ -2671,7 +2722,7 @@ function startTrustVersus(skills, coop = false, saved = null) {
   }
   const previousBack = $('back').onclick;
   $('back').onclick = leave;
-  button(root, 'Spielmenü', leave);
+  button(footer, 'Spielmenü', leave);
   function key(e, down) {
     if (!root.isConnected || host.hidden || ['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)) return;
     for (let i = 0; i < 2; i++) {
@@ -2746,9 +2797,14 @@ function startTrustVersus(skills, coop = false, saved = null) {
         if(h.confusionOwner!==i||!hazardLooksFake(h,i)||h.born>clock||!Number.isFinite(h.drawX)||!Number.isFinite(h.drawY))continue;
         intel.save();intel.strokeStyle=intel.fillStyle='#65baff';intel.lineWidth=3;intel.setLineDash([4,3]);intel.beginPath();intel.arc(h.drawX,h.drawY,13,0,Math.PI*2);intel.stroke();intel.font='bold 18px system-ui';intel.textAlign='center';intel.fillText(tr('Attrappe'),Math.max(28,Math.min(332,h.drawX)),Math.max(20,h.drawY-16));intel.restore();
       }
-    }const p=players[i],remaining=Math.max(0,p.readyAt-clock);updateSkillControl(skillButton, tr(skillNames[p.skill])+(p.used?' · —':remaining>0?' · '+Math.ceil(remaining)+' s':''),
-      Boolean(paused || finished || countdown > 0 || p.used || remaining > 0 ||
-        (p.skill === 'focus' && !boards[i].some(h => h.born <= clock))));});
+    }
+    const p = players[i], remaining = Math.max(0, p.readyAt - clock);
+    updateSkillControl(skillButton, p.skill, {
+      remaining, used: p.used,
+      disabled: Boolean(!active() || !p.alive || p.used || remaining > 0 ||
+        (p.skill === 'focus' && !boards[i].some(h => h.born <= clock)))
+    });
+    });
   }
   checkpoint();
   render();
@@ -2770,7 +2826,11 @@ sharedCoopEntry.onclick = () => {
   const gameMode=mode, menu=panel(gameMode===0?'Last Pixel Standing · CO-OP':'Escape Your Shadow · CO-OP');
   const saved = sharedCoopRound(gameMode);
   if(saved) button(menu,'Fortsetzen',()=>startSharedCoop(gameMode,saved.skills,saved));
-  const choices=[0,1].map(i=>{const label=document.createElement('label');label.textContent=`P${i+1} · ${tr('Skill')} `;const select=document.createElement('select');for(const skill of gameMode===0?['safeZone','jump',...(cfg.variant==='Endless'?[]:['swapEnemy'])]:['freeze','erase','reverse','reveal']){const option=document.createElement('option');option.value=skill;option.textContent=tr(skillNames[skill]);select.append(option);}label.append(select);menu.append(label);return select;});
+  const skills = gameMode === 0
+    ? ['safeZone', 'jump', ...(cfg.variant === 'Endless' ? [] : ['swapEnemy'])]
+    : soloSkills[gameMode];
+  const choices = [0, 1].map(i => playerSkillSelect(menu, i, skills));
+  if (gameMode === 0) explainFixedSkill(menu, 'pull');
   button(menu,'Spielen',()=>startSharedCoop(gameMode,choices.map(s=>s.value)));
 };
 const sharedCoopStorage = 'miniArcade.sharedCoop.v1';
@@ -2820,9 +2880,16 @@ function startSharedCoop(gameMode,skills,saved=null){
   const rules = rulesFor(saved ? normalizeConfig(saved.config, gameMode) : cfg);
   const backdropImage = makeMatchBackdrop(rules);
   const host=panel(gameMode===0?'Last Pixel Standing · CO-OP':'Escape Your Shadow · CO-OP');
-  const root=document.createElement('div');host.append(root);
-  const status=document.createElement('p');root.append(status);
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=360;canvas.style.cssText='display:block;width:100%;height:auto;max-height:52dvh;object-fit:contain;margin:auto';root.append(canvas);
+  const root = document.createElement('div');
+  root.className = 'live-match shared-match';
+  host.append(root);
+  const status = document.createElement('p');
+  status.className = 'match-status';
+  root.append(status);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 360;
+  canvas.className = 'match-field';
+  root.append(canvas);
   const g=canvas.getContext('2d'), difficulty=difficulties.indexOf(rules.difficulty), factor=rules.factor;
   const team=saved?.team??createLocalTeam(skills,difficulty), shadows=saved?.shadows??[], cells=saved?.cells??[];
   const size = saved ? (saved.size ?? 12) : rules.arena, unit = 360 / size;
@@ -2839,7 +2906,9 @@ function startSharedCoop(gameMode,skills,saved=null){
   let lastSaved = clock;
   const sticks = [[0, 0], [0, 0]];
   const delay = rules.delay, cap = variant === 'Multiple Shadows' ? 5 : rules.shadowCount;
-  const controls=document.createElement('div');controls.className = 'match-columns';root.append(controls);
+  const controls = document.createElement('div');
+  controls.className = 'match-columns';
+  root.append(controls);
   const active=()=>!paused&&!finished&&countdown<=0;
   function use(i){if(active())activateTeamSkill(team,i,gameMode,clock,arenaBots,heading[i],size,shadows);}
   function pull(i){if(active()&&gameMode===0)beginTeamPull(team,i,clock,team.pullCooldown);}
@@ -2849,10 +2918,12 @@ function startSharedCoop(gameMode,skills,saved=null){
     controls.append(cell);
     const label = document.createElement('div');
     label.textContent = 'P' + (i + 1);
+    label.className = 'match-player';
     cell.append(label);
-    const resetControl = appendLocalControls(cell, rules, keys[i], sticks[i], active);
-    const skill = button(cell, skillNames[skills[i]], () => use(i));
-    const pb = gameMode === 0 ? button(cell, 'Pull', () => pull(i)) : null;
+    const actions = matchSkillActions();
+    const skill = button(actions, skillNames[skills[i]], () => use(i));
+    const pb = gameMode === 0 ? button(actions, 'Pull', () => pull(i)) : null;
+    const resetControl = appendLocalControls(cell, rules, keys[i], sticks[i], active, actions);
     return { skill, pb, resetControl };
   });
   const timer = makeLocalClock((dt) => {
@@ -2876,7 +2947,8 @@ function startSharedCoop(gameMode,skills,saved=null){
       render();
     } else timer.play();
   }
-  const pause = button(root, 'Pause', () => setPaused(!paused));
+  const footer = appendMatchFooter(root);
+  const pause = button(footer, 'Pause', () => setPaused(!paused));
   function checkpoint() {
     lastSaved = clock;
     const value = finished ? null : {
@@ -2904,7 +2976,7 @@ function startSharedCoop(gameMode,skills,saved=null){
   }
   const previousBack = $('back').onclick;
   $('back').onclick = leave;
-  button(root, 'Spielmenü', leave);
+  button(footer, 'Spielmenü', leave);
   function key(e, down) {
     if (!root.isConnected || host.hidden || ['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)) return;
     for (let i = 0; i < 2; i++) {
@@ -2971,10 +3043,17 @@ function startSharedCoop(gameMode,skills,saved=null){
         mask.arc(player.x, player.y, 95, 0, 2 * Math.PI);
         mask.fill();
       }
-      g.drawImage(darkness, 0, 0);}}team.players.forEach((p,i)=>{g.save();if(clock<team.invulnerableUntil[i])g.globalAlpha=.55;character(g,p.x,p.y,rules,7,i);g.restore();g.fillStyle='white';g.font='bold 12px system-ui';g.fillText(`P${i+1}`,p.x+9,p.y-9);const s=team.skills[i],remaining=Math.max(0,s.readyAt-clock),used=s.skill==='erase'&&remaining>1e6;updateSkillControl(buttons[i].skill, tr(skillNames[s.skill])+(used?' · —':remaining>0?' · '+Math.ceil(remaining)+' s':''),
-      !active() || remaining > 0 || teamPullProtected(team,i) ||
-      (s.skill === 'swapEnemy' && !arenaBots.some(bot => !bot.ally)) ||
-      (gameMode === 1 && s.skill !== 'reveal' && !shadows.some(shadow => shadow.owner === i + 1)));if(buttons[i].pb){const r=Math.max(0,team.readyAt[i]-clock);buttons[i].pb.disabled=!active()||!!team.pull||r>0;buttons[i].pb.textContent=tr('Pull')+(r>0?' · '+Math.ceil(r)+' s':'');}});}
+      g.drawImage(darkness, 0, 0);}}team.players.forEach((p,i)=>{g.save();if(clock<team.invulnerableUntil[i])g.globalAlpha=.55;character(g,p.x,p.y,rules,7,i);g.restore();g.fillStyle='white';g.font='bold 12px system-ui';g.fillText(`P${i+1}`,p.x+9,p.y-9);const s=team.skills[i],remaining=Math.max(0,s.readyAt-clock),used=s.skill==='erase'&&remaining>1e6;updateSkillControl(buttons[i].skill, s.skill, {
+      remaining, used,
+      disabled: !active() || remaining > 0 || teamPullProtected(team,i) ||
+        (s.skill === 'swapEnemy' && !arenaBots.some(bot => !bot.ally)) ||
+        (gameMode === 1 && s.skill !== 'reveal' && !shadows.some(shadow => shadow.owner === i + 1))
+    });
+    if (buttons[i].pb) {
+      const remaining = Math.max(0, team.readyAt[i] - clock);
+      updateSkillControl(buttons[i].pb, 'pull', { remaining, disabled: !active() || !!team.pull || remaining > 0 });
+    }
+    });}
   checkpoint();
   render();
   timer.play();

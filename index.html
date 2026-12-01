@@ -31,6 +31,7 @@
         padding: 14px;
         font: inherit;
         cursor: pointer;
+        text-align: center;
       }
       #menu button,
       #start {
@@ -70,7 +71,6 @@
         display: flex;
         align-items: center;
         gap: 14px;
-        text-align: left;
         min-height: 72px;
       }
       #menu button img,
@@ -225,7 +225,6 @@
       }
       #sub button {
         min-height: 48px;
-        text-align: left;
         padding: 12px 16px;
         background: #202a3b;
         border-color: #43516a;
@@ -678,32 +677,40 @@
         gap: clamp(6px, 2svh, 16px);
       }
       #menuAvatars {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 8px;
-      }
-      #menu .menuAvatar {
-        flex: 0 1 88px;
-        width: auto;
-        min-width: 44px;
         min-height: 44px;
-        margin: 0;
+        display: grid;
+        grid-template-columns: minmax(44px, 1fr) minmax(0, auto) minmax(44px, 1fr);
+        align-items: center;
+        justify-self: center;
+        width: min(100%, 19rem);
+        gap: clamp(5px, 2vw, 12px);
         padding: clamp(4px, 1.2svh, 8px);
-        flex-direction: column;
+        border: 1px solid #52637e;
+        border-radius: 12px;
+        background: #242e42;
+        color: inherit;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      #menuAvatars:focus-visible {
+        outline: 2px solid #70e6bd;
+        outline-offset: 2px;
+      }
+      #menuAvatars .menuAvatar {
+        display: flex;
+        align-items: center;
         justify-content: center;
         gap: 4px;
-        text-align: center;
+        flex-direction: column;
         font-size: 0.875rem;
       }
-      #menu .menuAvatar img {
+      #menuAvatars img {
         width: clamp(30px, 9svh, 48px);
-        height: auto;
         aspect-ratio: 1;
+        object-fit: contain;
         image-rendering: pixelated;
-        border-radius: 0;
       }
-      #menu .menuAvatar:nth-child(2) img {
+      #menuAvatars img#menuAvatar1 {
         width: clamp(24px, 7svh, 38px);
       }
       #menuCards {
@@ -730,7 +737,7 @@
         font-size: 0.75rem;
       }
       @media (max-width: 260px) {
-        #menu .menuAvatar {
+        #menuAvatars .menuAvatar {
           flex-direction: row;
         }
         #menuCards {
@@ -739,21 +746,19 @@
         #menuCards > button {
           flex-direction: row;
           min-height: 46px;
-          justify-content: start;
-          text-align: start;
+          justify-content: center;
         }
       }
       @media (orientation: landscape) and (max-height: 420px) {
         main:has(> #menu:not([hidden])) {
           max-width: 750px;
         }
-        #menu .menuAvatar {
+        #menuAvatars .menuAvatar {
           flex-direction: row;
           gap: 6px;
         }
         #menuCards > button {
           flex-direction: row;
-          text-align: start;
         }
       }
       @media (orientation: landscape) and (max-height: 360px) and (min-width: 620px) {
@@ -808,7 +813,6 @@
         min-height: 44px;
         margin: 0;
         padding: 8px 12px;
-        text-align: start;
       }
       #menuOptions .menu-status,
       #arcadeNotice {
@@ -877,6 +881,316 @@
         outline: 2px solid #70e6bd;
         outline-offset: 2px;
       }
+      .skill-icon {
+        display: block;
+        flex: none;
+        width: 1.45rem;
+        height: 1.45rem;
+      }
+      .skill-choice {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        text-align: center;
+        overflow-wrap: anywhere;
+      }
+      .skill-choice > span {
+        min-width: 0;
+      }
+      .skill-choice strong,
+      .skill-choice span span {
+        display: block;
+      }
+      .skill-choice span span {
+        font-size: 0.88em;
+        line-height: 1.35;
+      }
+      button.skill-action {
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+        width: clamp(44px, 9vmin, 60px);
+        height: clamp(44px, 9vmin, 60px);
+        min-width: 44px;
+        min-height: 44px;
+        margin: 0;
+        padding: 0;
+        justify-self: center;
+        color: #fff;
+        background: #243348;
+        border-color: var(--game-accent, #70e6bd);
+        touch-action: manipulation;
+      }
+      button.skill-action:disabled {
+        opacity: 0.53;
+        cursor: default;
+      }
+      button.skill-action[data-skill-state='armed'] {
+        border-width: 2px;
+        opacity: 0.9;
+        color: #85f8cc;
+      }
+      button.skill-action[data-skill-state='used'] {
+        border-style: dashed;
+      }
+      #soloControls {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        width: 100%;
+      }
+      #soloControls #joy {
+        min-width: 0;
+        padding: 4px;
+        overflow-wrap: anywhere;
+      }
+      #soloControls:has(#soloSkill:not([hidden])) #joy {
+        max-width: 300px;
+      }
+      #soloControls #pad {
+        width: auto;
+        grid-template-columns: repeat(3, minmax(0, min(var(--key, 60px), 17vw)));
+      }
+      #soloControls #pad,
+      #soloControls #joy {
+        margin-inline: 0;
+      }
+      #soloControls[data-side='right'] #soloSkill {
+        order: -1;
+      }
+      .match-control-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        justify-items: center;
+        gap: 4px;
+        width: min(100%, 250px);
+      }
+      .match-skill-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px;
+      }
+      .match-skill-actions:has(> :nth-child(2)) {
+        max-width: 60px;
+      }
+      #panel .skill-choice {
+        margin: 6px auto;
+      }
+      #panel button.skill-choice {
+        min-height: 44px;
+        width: 100%;
+      }
+      #panel .match-input > button {
+        padding: 4px 6px;
+        min-height: 44px;
+        line-height: 1.2;
+      }
+      @media (max-width: 460px) {
+        .match-control-row {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .match-skill-actions:has(> :nth-child(2)) {
+          max-width: none;
+        }
+      }
+      @media (orientation: landscape) and (max-height: 900px) {
+        #game[data-screen='play'] #soloControls {
+          grid-column: 2;
+        }
+        #soloControls #pad {
+          grid-template-columns: repeat(3, minmax(0, min(var(--key, 60px), 13dvh)));
+        }
+      }
+      @media (orientation: portrait) and (max-height: 650px) {
+        #game[data-screen='play'] #soloControls {
+          grid-row: 6;
+        }
+      }
+
+      /* Keep the complete match and both control groups reachable without scrolling. */
+      main:has(#panel:not([hidden]) > .live-match) {
+        max-width: 960px;
+      }
+      main:has(#panel:not([hidden]) > .live-match) #title,
+      #game:has(#panel:not([hidden]) > .live-match) > :is(#desc, #score) {
+        display: none;
+      }
+      #panel:has(> .live-match) {
+        padding: clamp(4px, 1.5vmin, 12px);
+        text-align: center;
+      }
+      #panel:has(> .live-match) > h2 {
+        margin: 0 0 4px;
+        font-size: clamp(1rem, 3vmin, 1.4rem);
+      }
+      .live-match {
+        display: grid;
+        gap: 4px;
+        justify-items: center;
+      }
+      .match-status {
+        margin: 0;
+        min-height: 1.35em;
+      }
+      .match-field {
+        display: block;
+        width: min(100%, clamp(86px, calc(100dvh - 345px), 48dvh));
+        height: auto;
+        aspect-ratio: 1;
+        margin: auto;
+      }
+      .match-input {
+        margin-block: 2px;
+      }
+      #panel .match-input button {
+        margin: 0;
+      }
+      .match-skill-actions {
+        min-width: 44px;
+      }
+      .match-footer {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      #panel .match-footer button {
+        margin: 0;
+        min-height: 44px;
+        padding: 4px 12px;
+      }
+      #game:has(#panel:not([hidden]) > .live-match) #back {
+        margin-block: 4px;
+      }
+      .match-intel {
+        min-width: 0;
+        font-size: 0.8rem;
+      }
+      .match-intel canvas {
+        display: block;
+        width: min(100%, 18dvh);
+        height: auto;
+        aspect-ratio: 1;
+        margin: auto;
+      }
+      @media (orientation: portrait) and (max-width: 460px) {
+        .match-pad {
+          width: min(100%, calc(123px * var(--match-control-size, 1)));
+        }
+      }
+      @media (orientation: landscape) and (max-height: 530px) {
+        main:has(#panel:not([hidden]) > .live-match) {
+          padding-block: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-bottom));
+        }
+        #panel:has(> .live-match) > h2 {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
+        .live-match.shared-match {
+          grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+          align-items: center;
+        }
+        .live-match > :is(.match-status, .match-footer) {
+          grid-column: 1 / -1;
+        }
+        .match-field {
+          width: min(100%, 52dvh);
+        }
+        .trust-player {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          align-items: center;
+          gap: 4px;
+        }
+        .trust-player .match-player,
+        .trust-player:not(:has(.match-intel:not([hidden]))) > .match-input {
+          grid-column: 1 / -1;
+        }
+        .trust-player .match-field {
+          grid-column: 1 / -1;
+          width: min(100%, 35dvh);
+        }
+        .trust-player:has(.match-intel:not([hidden])) .match-field {
+          grid-column: 1;
+        }
+        .trust-player .match-intel {
+          grid-column: 2;
+          grid-row: 2;
+        }
+        .trust-player .match-input {
+          grid-column: 1 / -1;
+          width: 100%;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+        }
+        .trust-player .match-input > button {
+          order: 1;
+          max-width: 108px;
+          font-size: 0.8rem;
+          overflow-wrap: anywhere;
+        }
+        .trust-player .match-control-row {
+          max-width: 150px;
+        }
+        .match-pad {
+          width: min(100%, calc(90px * var(--match-control-size, 1)));
+        }
+        .match-stick {
+          min-height: 48px;
+        }
+      }
+      @media (orientation: landscape) and (max-height: 280px) {
+        .live-match.trust-match {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        }
+        .live-match > .match-status {
+          grid-column: 1;
+          grid-row: 1;
+          align-self: center;
+        }
+        .live-match > .match-footer {
+          grid-column: 2;
+          grid-row: 1;
+        }
+        .trust-match > .match-columns {
+          grid-column: 1 / -1;
+        }
+        .trust-player {
+          grid-template-columns: minmax(64px, 0.9fr) minmax(0, 1.6fr);
+          grid-template-rows: auto auto auto;
+        }
+        .trust-player .match-field {
+          grid-column: 1;
+          grid-row: 2;
+          width: min(100%, 31dvh);
+        }
+        .trust-player .match-intel canvas {
+          width: min(100%, 16dvh);
+        }
+        .trust-player .match-intel {
+          grid-column: 1;
+          grid-row: 3;
+        }
+        .trust-player > .match-input,
+        .trust-player:not(:has(.match-intel:not([hidden]))) > .match-input {
+          grid-column: 2;
+          grid-row: 2 / 4;
+          display: grid;
+          align-self: center;
+        }
+        .trust-player .match-input > button {
+          max-width: 100%;
+        }
+      }
     </style>
   </head>
   <body>
@@ -887,10 +1201,11 @@
           aria-expanded="false" aria-controls="menuOptions">⚙</button>
       </header>
       <section id="menu">
-        <div id="menuAvatars">
-          <button class="menuAvatar" type="button" onclick="location.href='./pixel-rush.html?characters=1'" aria-label="P1"><img id="menuAvatar0" alt=""><span>P1</span></button>
-          <button class="menuAvatar" type="button" onclick="location.href='./pixel-rush.html?characters=1'" aria-label="P2"><img id="menuAvatar1" alt=""><span>P2</span></button>
-        </div>
+        <a id="menuAvatars" href="./characters.html" aria-labelledby="menuCharacterLabel">
+          <span class="menuAvatar"><img id="menuAvatar0" alt=""><span>P1</span></span>
+          <span id="menuCharacterLabel">Charaktere</span>
+          <span class="menuAvatar"><img id="menuAvatar1" alt=""><span>P2</span></span>
+        </a>
         <div id="menuCards">
         <button onclick="location.href = './pixel-rush.html'">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" aria-hidden="true">
@@ -986,7 +1301,7 @@
         </dialog>
       </section>
       <section id="game" hidden>
-        <div id="sub">
+        <div id="sub" hidden>
           <h2 id="gameName" tabindex="-1"></h2>
           <div id="gameIcon"></div>
           <p id="tagline"></p>
@@ -1002,7 +1317,6 @@
         <p id="dataStatus" role="status" hidden></p>
         <div id="panel" hidden></div>
         <div id="actions" hidden>
-          <button id="soloSkill" hidden>Skill</button>
           <button id="pause">Pause</button>
           <button id="again">Neustart</button>
           <button id="resume" hidden>Fortsetzen</button>
@@ -1013,31 +1327,34 @@
           <button id="control" type="button" aria-pressed="false">Touch-Steuerung: Joystick</button>
         </div>
         <canvas id="c" width="360" height="360" hidden></canvas>
-        <div id="pad" hidden>
-          <span></span>
-          <button data-key="up" aria-label="Nach oben">▲</button>
-          <span></span>
-          <button data-key="left" aria-label="Nach links">◀</button>
-          <button data-key="down" aria-label="Nach unten">▼</button>
-          <button data-key="right" aria-label="Nach rechts">▶</button>
-        </div>
-        <div id="joy" hidden>
-          <span>Berühren &amp; ziehen</span>
-          <div id="base" hidden></div>
-          <div id="knob" hidden></div>
+        <div id="soloControls" hidden>
+          <div id="pad" hidden>
+            <span></span>
+            <button data-key="up" aria-label="Nach oben">▲</button>
+            <span></span>
+            <button data-key="left" aria-label="Nach links">←</button>
+            <button data-key="down" aria-label="Nach unten">▼</button>
+            <button data-key="right" aria-label="Nach rechts">→</button>
+          </div>
+          <div id="joy" hidden>
+            <span>Berühren &amp; ziehen</span>
+            <div id="base" hidden></div>
+            <div id="knob" hidden></div>
+          </div>
+          <button type="button" id="soloSkill" hidden></button>
         </div>
         <button id="back">Hauptmenü</button>
       </section>
     </main>
     <script
       defer
-      src="./arcade-preferences.js?v=2.3.37"
-      integrity="sha256-83iPVbls6Ny1csudH7CMnQKkUELYJpf+7K4VnhGQwvk="
+      src="./arcade-preferences.js?v=2.3.38"
+      integrity="sha256-99+AcMIAbphb9MZSWPu2JpqWeEFeN/L//xDvek1CQ+Y="
     ></script>
     <script
       defer
-      src="./arcade.js?v=2.3.37"
-      integrity="sha256-zzIHMLDYuSLi4lPPgcVJmyTv+uaMTsfQ+rhBKo8+Ado="
+      src="./arcade.js?v=2.3.38"
+      integrity="sha256-LMxFOO05C9Fw8Aux+6twzg9BltNekH1uBsStXT1EWKg="
       onerror="
         const status = document.getElementById('arcadeNotice');
         const message =

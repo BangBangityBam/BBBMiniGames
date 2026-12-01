@@ -2750,6 +2750,10 @@
       "Податоци и резервни копии"
     ]
   );
+  rows.push([
+    'Charaktere', 'Characters', '角色', 'Personajes', 'पात्र', 'Personagens',
+    'キャラクター', 'Personnages', '캐릭터', 'Персонажи', 'Likovi', 'Ликови'
+  ]);
   const catalog = Object.fromEntries(
     rows.map(([de, en, zh, es, hi, pt, ja, fr, ko, ru, southSlavic, mk]) => [
       de,
@@ -3006,8 +3010,87 @@
     if (previous !== activeLanguage) window.dispatchEvent(new Event('arcadelanguagechange'));
   });
   updateLanguage();
+  const skills = {
+    safeZone: ['Safe Zone', 'M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0 M12 8v8m-4-4h8', 'Erzeugt kurz eine sichere Zone um dich.', 'Creates a brief safe zone around you.', '在你周围短暂创建安全区。', 'Crea una zona segura breve a tu alrededor.', 'अपने आसपास थोड़ी देर के लिए सुरक्षित क्षेत्र बनाएं।', 'Cria uma zona segura temporária à tua volta.', '自分の周囲に短時間の安全地帯を作る。', 'Crée brièvement une zone sûre autour de toi.', '주변에 잠시 안전 구역을 만듭니다.', 'Ненадолго создаёт вокруг тебя безопасную зону.', 'Nakratko stvara sigurnu zonu oko tebe.', 'Накратко создава безбедна зона околу тебе.'],
+    swapEnemy: ['Swap', 'M3 8h17m-4-4 4 4-4 4M21 16H4m4-4-4 4 4 4', 'Tauscht deinen Platz mit einem zufälligen Gegner.', 'Swaps your position with a random opponent.', '与随机对手交换位置。', 'Intercambia tu posición con un rival al azar.', 'किसी यादृच्छिक विरोधी से अपनी जगह बदलें।', 'Troca a tua posição com um adversário aleatório.', 'ランダムな敵と位置を入れ替える。', 'Échange ta position avec un adversaire choisi au hasard.', '무작위 상대와 위치를 바꿉니다.', 'Меняет тебя местами со случайным соперником.', 'Zamijeni položaj s nasumičnim protivnikom.', 'Замени место со случаен противник.'],
+    jump: ['Jump', 'M4 18c2-8 8-12 16-12m-5-2 5 2-2 5M4 21h7', 'Springt in deine Bewegungsrichtung.', 'Jumps in your direction of movement.', '沿移动方向跳跃。', 'Salta en tu dirección de movimiento.', 'अपनी गति की दिशा में छलांग लगाएं।', 'Salta na direção em que te moves.', '移動方向へジャンプする。', 'Saute dans la direction de ton déplacement.', '이동 방향으로 점프합니다.', 'Прыгает в направлении твоего движения.', 'Skoči u smjeru kretanja.', 'Скокни во насоката на движење.'],
+    freeze: ['Shadow Freeze', 'M8 5v14m8-14v14M3 5h2m14 14h2', 'Hält deine eigenen Schatten kurz an.', 'Briefly stops your own shadows.', '短暂冻结你自己的影子。', 'Detiene brevemente tus propias sombras.', 'अपने सायों को थोड़ी देर रोकें।', 'Para brevemente as tuas próprias sombras.', '自分の影を短時間止める。', 'Arrête brièvement tes propres ombres.', '자신의 그림자를 잠시 멈춥니다.', 'Ненадолго останавливает твои тени.', 'Nakratko zaustavlja tvoje sjene.', 'Накратко ги запира твоите сенки.'],
+    erase: ['Shadow Erase', 'm3 15 9-10a2 2 0 0 1 3 0l6 5-9 10H8zm5-5 7 7m-3 3h9', 'Entfernt einmal pro Runde bis zu fünf eigene Schatten.', 'Removes up to five of your shadows once per round.', '每局可移除最多五个自己的影子。', 'Elimina hasta cinco sombras propias una vez por ronda.', 'हर राउंड में एक बार अपने पाँच तक साये मिटाएं।', 'Remove até cinco sombras tuas uma vez por ronda.', 'ラウンドごとに一度、自分の影を最大5つ消す。', 'Efface jusqu’à cinq de tes ombres une fois par manche.', '라운드당 한 번 자신의 그림자를 최대 다섯 개 지웁니다.', 'Один раз за раунд удаляет до пяти твоих теней.', 'Jednom po rundi uklanja do pet tvojih sjena.', 'Еднаш во рунда отстранува до пет твои сенки.'],
+    reverse: ['Shadow Reverse', 'M4 12a8 8 0 1 1 2 5m-2-5V6m0 6h6m2-4v4l3 2', 'Lässt deine eigenen Schatten kurz rückwärts laufen.', 'Briefly makes your own shadows move backwards.', '让你自己的影子短暂倒退。', 'Hace retroceder brevemente tus propias sombras.', 'अपने सायों को थोड़ी देर पीछे चलाएं।', 'Faz as tuas sombras recuarem por instantes.', '自分の影を短時間逆再生する。', 'Fait brièvement reculer tes propres ombres.', '자신의 그림자를 잠시 뒤로 움직입니다.', 'Ненадолго заставляет твои тени двигаться назад.', 'Tvoje sjene nakratko idu unatrag.', 'Твоите сенки накратко се движат наназад.'],
+    reveal: ['Reveal', 'M2 12s3-5 10-5 10 5 10 5-3 5-10 5-10-5-10-5Zm7 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'Erweitert kurz deinen Sichtbereich.', 'Briefly expands your field of view.', '短暂扩大你的视野。', 'Amplía brevemente tu campo de visión.', 'थोड़ी देर के लिए अपना दृश्य क्षेत्र बढ़ाएं।', 'Amplia brevemente o teu campo de visão.', '短時間だけ視界を広げる。', 'Élargit brièvement ton champ de vision.', '시야를 잠시 넓힙니다.', 'Ненадолго расширяет поле зрения.', 'Nakratko proširuje vidno polje.', 'Накратко го проширува видното поле.'],
+    focus: ['Focus', 'M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4m-7-8 2 2 4-4', 'Entfernt einmal pro Runde die bereits erschienenen Hindernisse.', 'Clears obstacles already on the board once per round.', '每局可清除一次已出现的障碍。', 'Elimina los obstáculos que ya han aparecido una vez por ronda.', 'हर राउंड में एक बार दिख चुकी बाधाएं हटाएं।', 'Remove os obstáculos já presentes uma vez por ronda.', 'ラウンドごとに一度、すでに現れた障害物を消す。', 'Retire les obstacles déjà apparus une fois par manche.', '라운드당 한 번 이미 나타난 장애물을 없앱니다.', 'Один раз за раунд убирает уже появившиеся препятствия.', 'Jednom po rundi uklanja već postavljene prepreke.', 'Еднаш во рунда ги отстранува појавените пречки.'],
+    confusion: ['Confusion', 'M4 18c6 0 5-12 13-12h3m-4-3 4 3-4 3M4 6c6 0 5 12 13 12h3m-4-3 4 3-4 3', 'Schickt harmlose Täuschungshindernisse zum Gegner.', 'Sends harmless decoys to your opponent.', '向对手发送无害的假障碍。', 'Envía señuelos inofensivos al rival.', 'विरोधी को हानिरहित नकली बाधाएं भेजें।', 'Envia obstáculos falsos inofensivos ao adversário.', '相手に無害な偽の障害物を送る。', 'Envoie des leurres inoffensifs à ton adversaire.', '상대에게 무해한 가짜 장애물을 보냅니다.', 'Отправляет сопернику безвредные ложные препятствия.', 'Šalje bezopasne lažne prepreke protivniku.', 'Испраќа безопасни лажни пречки до противникот.'],
+    pull: ['Pull', 'm3 7 5 5-5 5m18-10-5 5 5 5m-11-5h4', 'Zieht deinen Mitspieler zu deiner Position.', 'Pulls your teammate to your position.', '把队友拉到你的位置。', 'Atrae a tu compañero hacia tu posición.', 'अपने साथी को अपनी जगह पर खींचें।', 'Puxa o teu colega para a tua posição.', '仲間を自分の位置に引き寄せる。', 'Tire ton coéquipier vers ta position.', '팀원을 자신의 위치로 끌어옵니다.', 'Притягивает напарника к тебе.', 'Privlači suigrača na tvoj položaj.', 'Го привлекува соиграчот кон твојата позиција.'],
+    shield: ['Schild', 'M12 3 4 6v5c0 5 3 8 8 10 5-2 8-5 8-10V6z', 'Blockiert die nächste Kollision.', 'Blocks the next collision.', '挡住下一次碰撞。', 'Bloquea la siguiente colisión.', 'अगली टक्कर रोकें।', 'Bloqueia a próxima colisão.', '次の衝突を防ぐ。', 'Bloque la prochaine collision.', '다음 충돌을 막습니다.', 'Блокирует следующее столкновение.', 'Blokira sljedeći sudar.', 'Го блокира следниот судир.'],
+    pixelFreeze: ['Freeze', 'M12 2v20M3 7l18 10M3 17 21 7m-12-2 3 3 3-3m-6 14 3-3 3 3', 'Hält dein Spielfeld kurz an.', 'Briefly freezes your board.', '短暂冻结你的棋盘。', 'Congela brevemente tu tablero.', 'अपने खेल क्षेत्र को थोड़ी देर रोकें।', 'Congela brevemente o teu tabuleiro.', '自分の盤面を短時間止める。', 'Fige brièvement ton plateau.', '자신의 보드를 잠시 멈춥니다.', 'Ненадолго замораживает твоё поле.', 'Nakratko zaustavlja tvoje polje.', 'Накратко го замрзнува твоето поле.']
+  };
+
+  function skillIcon(id) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    for (const [key, value] of Object.entries({
+      viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+      'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true'
+    })) svg.setAttribute(key, value);
+    const path = document.createElementNS(svg.namespaceURI, 'path');
+    path.setAttribute('d', skills[id][1]);
+    svg.append(path);
+    svg.classList.add('skill-icon');
+    return svg;
+  }
+
+  function skillChoice(node, id, showName = true) {
+    node.classList.add('skill-choice');
+    node.replaceChildren();
+    if (!skills[id]) {
+      node.hidden = true;
+      return;
+    }
+    node.hidden = false;
+    const [name, , de, en, zh, es, hi, pt, ja, fr, ko, ru, southSlavic, mk] = skills[id];
+    const description = [en, zh, es, hi, pt, ja, de, fr, ko, ru, southSlavic, southSlavic, southSlavic, mk, en][activeLanguage];
+    const copy = document.createElement('span');
+    if (showName) {
+      const label = document.createElement('strong');
+      label.textContent = translate(name);
+      copy.append(label);
+    }
+    const detail = document.createElement('span');
+    detail.textContent = description;
+    copy.append(detail);
+    node.append(skillIcon(id), copy);
+  }
+
+  function describeSkillSelect(select, aliases = {}) {
+    const description = document.createElement('div');
+    description.id = select.id + '-description';
+    select.setAttribute('aria-describedby', description.id);
+    select.closest('label').after(description);
+    const refresh = () => skillChoice(description, aliases[select.value] ?? select.value, false);
+    select.addEventListener('change', refresh);
+    refresh();
+  }
+
+  function updateSkillControl(button, id, { disabled, remaining = 0, used = false, armed = false }) {
+    if (button.dataset.skill !== id) {
+      button.dataset.skill = id;
+      button.classList.add('skill-action');
+      button.replaceChildren(skillIcon(id));
+    }
+    if (button.disabled !== disabled) button.disabled = disabled;
+    const state = armed ? 'armed' : used ? 'used' : remaining > 0 ? 'cooldown' : '';
+    if (button.dataset.skillState !== state) button.dataset.skillState = state;
+    const label = translate(skills[id][0]) + (armed ? ' · ✓' : used ? ' · —' : remaining > 0 ? ' · ' + Math.ceil(remaining) + ' s' : '');
+    if (button.title !== label) {
+      button.title = label;
+      button.setAttribute('aria-label', label);
+    }
+  }
+
   window.arcadeUi = Object.freeze({
     translate,
+    skillChoice,
+    describeSkillSelect,
+    updateSkillControl,
     restoreEntries,
     selectedLanguage,
     chooseLanguage,

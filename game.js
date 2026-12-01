@@ -294,6 +294,7 @@ const t = (i) =>
           'Невозможно'
         ][cfg.lang === 14 ? 0 : cfg.lang]
       : translations[cfg.lang][i];
+const arcadeCharacterPage = document.body.classList.contains('character-page');
 const screen = document.querySelector('#screen'),
   flag = document.querySelector('#flag');
 let page = 'menu',
@@ -745,7 +746,7 @@ document.addEventListener('keydown', (e) => {
     else if (!e.repeat) move(e.key === 'ArrowLeft' ? -1 : 1);
   }
 });
-const VERSION = '2.3.37';
+const VERSION = '2.3.38';
 
 // Web Audio and sound effects
 const musicNodes = new Set();
@@ -3599,8 +3600,9 @@ function back21() {
 function nav21(p) {
   const b = document.querySelector('#navBack');
   b.hidden = p === 'menu' || p === 'game' || p === 'death' || (p === 'language' && !cfg.chosen);
-  b.setAttribute('aria-label', t(6));
-  b.title = t(6);
+  const label = arcadeCharacterPage && p === 'characters' ? 'Mini Arcade' : t(6);
+  b.setAttribute('aria-label', label);
+  b.title = label;
   for (const el of screen.querySelectorAll('button')) {
     if (
       el.textContent.trim() === t(6) &&
@@ -10377,7 +10379,7 @@ function normalizeRecent29(v) {
 }
 let recentColors27 = normalizeRecent29(cfg.recentColors27);
 
-show(cfg.chosen ? 'menu' : 'language');
+if (!arcadeCharacterPage) show(cfg.chosen ? 'menu' : 'language');
 if ('serviceWorker' in navigator)
   navigator.serviceWorker
     .getRegistration()
@@ -11253,6 +11255,9 @@ function localSetup39(type) {
   screen.innerHTML =
     `<h2>${type === 'coop' ? 'CO-OP' : 'VERSUS'}</h2><label>${L('Spielmodus', 'Game mode')} <select id=localKind39><option value=normal>${L('Klassisch', 'Classic')}</option><option value=rotation>Random Rotation</option><option value=reverse>${L('Umkehrmodus', 'Reverse')}</option>${[30, 60, 120].map((n) => `<option value=time${n}>${L('Zeitmodus', 'Time mode')} ${n}s</option>`).join('')}</select></label><label>${L('Schwierigkeit', 'Difficulty')} <select id=localDifficulty39>${[0, 1, 2, 3, 4].map((i) => `<option value=${i}>${t(i === 4 ? 24 : i === 3 ? 23 : i + 3)}</option>`).join('')}</select></label>${[0, 1].map((i) => `<label>${L('Spieler', 'Player')} ${i + 1} <select id=localSkin${i}><option value=shared>${L('Hauptmenü-Charakter', 'Main menu character')}</option><option value=solid>${L('Farbe', 'Color')}</option>${presets.map((d, j) => (allowedPreset(j) ? `<option value=p${j}>${esc(presetLabels15()[j])}</option>` : '')).join('')}${cfg.designs.map((d, j) => `<option value=c${j}>${esc(d.name || String(j + 1))}</option>`).join('')}</select></label>`).join('')}${[0,1].map(i=>`<label>P${i+1} · ${window.arcadeUi.translate('Skill')} <select id=localSkill${i}><option value=none>${window.arcadeUi.translate('Classic')}</option><option value=shield>${window.arcadeUi.translate('Schild')}</option><option value=freeze>${window.arcadeUi.translate('Freeze')}</option></select></label>`).join('')}<button onclick="localStart39('${type}')">${ex(4)}</button>` +
     btn(6, "show('modes')");
+  for (const select of screen.querySelectorAll('[id^="localSkill"]')) {
+    window.arcadeUi.describeSkillSelect(select, { freeze: 'pixelFreeze' });
+  }
 }
 function localRow39(b, m) {
   let n = b.generated++;
@@ -11342,7 +11347,7 @@ function localStart39(type, opts, saved = null) {
     ...saved,
     ended: false
   };
-  screen.innerHTML = `<div id=localHud39><span id=localScore39></span><button id=localPause39 onclick="localToggle39()">Ⅱ</button><button onclick="localExit39()">${t(6)}</button></div><div id=localBoards39>${[0, 1].map((i) => `<section><div class=localField39><canvas id=localCanvas${i}></canvas><div class=localCover39></div></div><div class=localControls39><button onpointerdown="event.preventDefault();localMove39(${i},-1)">◀</button><button onpointerdown="event.preventDefault();localMove39(${i},1)">▶</button></div><button class=localSkill39 id=localSkillButton${i} onclick="localUseSkill39(${i})"></button></section>`).join('')}</div><div id=localCount39></div><div id=localOrientation41>${L('Bitte drehe dein Gerät ins Querformat.', 'Please rotate your device to landscape.')}<button onclick="localExit39()">${t(6)}</button></div>`;
+  screen.innerHTML = `<div id=localHud39><span id=localScore39></span><button id=localPause39 onclick="localToggle39()">Ⅱ</button><button onclick="localExit39()">${t(6)}</button></div><div id=localBoards39>${[0, 1].map((i) => `<section><div class=localField39><canvas id=localCanvas${i}></canvas><div class=localCover39></div></div><div class=localControls39><button onpointerdown="event.preventDefault();localMove39(${i},-1)">◀</button><button onpointerdown="event.preventDefault();localMove39(${i},1)">▶</button></div><button class=localSkill39 id=localSkillButton${i} hidden onclick="localUseSkill39(${i})"></button></section>`).join('')}</div><div id=localCount39></div><div id=localOrientation41>${L('Bitte drehe dein Gerät ins Querformat.', 'Please rotate your device to landscape.')}<button onclick="localExit39()">${t(6)}</button></div>`;
   localMatch39.boards.forEach((b, i) => {
     b.skill = saved ? (b.skill || 'none') : (opts?.boards?.[i]?.skill || selectedSkills[i]);
     b.readyAt ??= 0; b.freezeUntil ??= 0;
@@ -11483,8 +11488,11 @@ function localDraw39(q) {
     const skillButton=document.querySelector('#localSkillButton'+i);
     skillButton.hidden=b.skill==='none';
     const remaining=Math.max(0,b.readyAt-q.elapsed);
-    skillButton.disabled=q.paused||q.ended||q.count>0||!b.alive||b.armed||remaining>0 || localPortrait41() || (q.kind === 'rotation' && rotationFrozen(q.rotation));
-    skillButton.textContent=window.arcadeUi.translate(b.skill === 'shield' ? 'Schild' : 'Freeze')+(b.armed?' ✓':remaining>0?' · '+Math.ceil(remaining)+' s':'');
+    if (!skillButton.hidden) window.arcadeUi.updateSkillControl(skillButton, b.skill === 'shield' ? 'shield' : 'pixelFreeze', {
+      remaining, armed: b.armed,
+      disabled: q.paused || q.ended || q.count > 0 || !b.alive || b.armed || remaining > 0 ||
+        localPortrait41() || (q.kind === 'rotation' && rotationFrozen(q.rotation))
+    });
     let cover = c.nextElementSibling;
     cover.textContent = !b.alive
       ? L('Ausgeschieden', 'Eliminated')
@@ -11742,8 +11750,9 @@ function updatePixelSkill() {
   const b = document.getElementById('pixelSkillButton');
   if (!b) return;
   const remaining = Math.max(0, pixelSkill.readyAt - runSeconds);
-  b.disabled = !active || paused || countLeft > 0 || remaining > 0 || pixelSkill.armed;
-  b.textContent = window.arcadeUi.translate(variant === 'skill-shield' ? 'Schild' : 'Freeze') + (pixelSkill.armed ? ' ✓' : remaining ? ' · ' + Math.ceil(remaining) + ' s' : '');
+  window.arcadeUi.updateSkillControl(b, variant === 'skill-shield' ? 'shield' : 'pixelFreeze', {
+    remaining, armed: pixelSkill.armed, disabled: !active || paused || countLeft > 0 || remaining > 0 || pixelSkill.armed
+  });
 }
 const skillStart52 = start;
 start = function(m) {
@@ -11755,8 +11764,11 @@ start = function(m) {
   if (variant.startsWith('skill-')) {
     const b = document.createElement('button');
     b.id = 'pixelSkillButton'; b.onclick = activatePixelSkill;
-    b.style.cssText = 'max-width:100%;min-width:0;font-size:clamp(11px,2.8vw,16px)';
-    document.getElementById('hud').append(b); updatePixelSkill();
+    b.type = 'button';
+    screen.append(b);
+    updatePixelSkill();
+    sizeBoard();
+    draw();
   }
 };
 const skillDraw52 = draw;
@@ -11767,7 +11779,13 @@ extraModes = function() {
   const b = document.createElement('button'); b.textContent = window.arcadeUi.translate('Skill-Modus');
   b.onclick = () => {
     const tr = window.arcadeUi.translate;
-    screen.innerHTML = `<h2>${tr('Skill-Modus')}</h2><button onclick="chooseVariant('skill-shield')">${tr('Schild')}</button><button onclick="chooseVariant('skill-freeze')">${tr('Freeze')}</button><button onclick="show('modes')">←</button>`;
+    screen.innerHTML = `<h2>${tr('Skill-Modus')}</h2><button onclick="show('modes')">←</button>`;
+    for (const [id, variant] of [['shield', 'skill-shield'], ['pixelFreeze', 'skill-freeze']]) {
+      const choice = document.createElement('button');
+      choice.onclick = () => chooseVariant(variant);
+      window.arcadeUi.skillChoice(choice, id);
+      screen.lastElementChild.before(choice);
+    }
   };
   screen.insertBefore(b, screen.lastElementChild);
 };
@@ -11849,10 +11867,12 @@ show = function(p) {
 };
 
 // Central character entry: reuse the existing editor, with a direct return to the arcade.
-const centralCharacterEntry55 = new URLSearchParams(location.search).get('characters') === '1';
 const centralShow55 = show;
 show = function(p) {
-  if (centralCharacterEntry55 && p === 'menu') { location.href = './index.html'; return; }
+  if (arcadeCharacterPage && p === 'menu') {
+    location.href = './index.html';
+    return;
+  }
   centralShow55(p);
   if (p === 'characters') {
     try {
@@ -11862,13 +11882,16 @@ show = function(p) {
   }
   if (p === 'menu') {
     for (const b of screen.querySelectorAll('button')) {
-      if (b.getAttribute('onclick') === "show('characters')") b.onclick = () => { location.href = './pixel-rush.html?characters=1'; };
+      if (b.getAttribute('onclick') === "show('characters')") b.onclick = () => { location.href = './characters.html'; };
     }
     const avatar = document.querySelector('#activeAvatar');
-    if (avatar) avatar.onclick = () => { location.href = './pixel-rush.html?characters=1'; };
+    if (avatar) avatar.onclick = () => { location.href = './characters.html'; };
   }
 };
-if (centralCharacterEntry55 && cfg.chosen) show('characters');
+if (arcadeCharacterPage) {
+  document.title = 'Mini Arcade · ' + window.arcadeUi.translate('Charaktere');
+  show('characters');
+}
 else if (page === 'menu') show('menu');
 
 // Keep the second player's selection linked to the editable catalogue.
