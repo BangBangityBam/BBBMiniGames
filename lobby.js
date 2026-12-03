@@ -301,7 +301,8 @@
     }
     lobbySlots.hidden = false;
     const own = lobby.players.find(player => player.id === lobby.viewerId);
-    pixelProfile.hidden = lobby.game !== 'pixel' || !own || lobby.status !== 'waiting' || rulesRevision !== null;
+    const controlsHidden = !own || lobby.status !== 'waiting' || rulesRevision !== null;
+    pixelProfile.hidden = lobby.game !== 'pixel' || controlsHidden;
     if (!pixelProfile.hidden) {
       const {skill = 'none', vision = 0, color = own.slot ? '#f6c65b' : '#55e5e5'} = lobby.preferences;
       const profile = JSON.stringify([skill, vision, color]);
@@ -312,7 +313,7 @@
         savedPixelProfile = profile;
       }
     }
-    arenaProfile.hidden = lobby.game !== 'arena' || !own || lobby.status !== 'waiting' || rulesRevision !== null;
+    arenaProfile.hidden = lobby.game !== 'arena' || controlsHidden;
     if (!arenaProfile.hidden) {
       const select = field('arena-profile-skill');
       const endless = lobby.settings.variant === 'Endless';
@@ -322,19 +323,19 @@
       if (skill !== savedArenaSkill || (endless && select.value === 'swapEnemy')) select.value = skill;
       savedArenaSkill = skill;
     }
-    shadowProfile.hidden = lobby.game !== 'shadow' || !own || lobby.status !== 'waiting' || rulesRevision !== null;
+    shadowProfile.hidden = lobby.game !== 'shadow' || controlsHidden;
     if (!shadowProfile.hidden) {
       const skill = lobby.preferences.skill ?? 'none';
       if (skill !== savedShadowSkill) field('shadow-profile-skill').value = skill;
       savedShadowSkill = skill;
     }
-    trustProfile.hidden = lobby.game !== 'trust' || lobby.mode !== 'versus' || !own || lobby.status !== 'waiting' || rulesRevision !== null;
+    trustProfile.hidden = lobby.game !== 'trust' || lobby.mode !== 'versus' || controlsHidden;
     if (!trustProfile.hidden) {
       const skill = lobby.preferences.skill ?? 'focus';
       if (skill !== savedTrustSkill) field('trust-profile-skill').value = skill;
       savedTrustSkill = skill;
     }
-    readyToggle.hidden = !own || lobby.status !== 'waiting' || rulesRevision !== null;
+    readyToggle.hidden = controlsHidden;
     const readyLabel = own?.ready ? 'Nicht mehr bereit' : 'Bereit melden';
     if (readyToggle.textContent !== readyLabel) readyToggle.textContent = readyLabel;
     const hostWaiting = lobby.viewerId === lobby.hostId && lobby.status === 'waiting';
