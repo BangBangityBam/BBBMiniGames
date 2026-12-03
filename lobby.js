@@ -206,10 +206,28 @@
 
   const trustedOrigins = window.AuthorityConfig?.trustedOrigins || Object.freeze([]);
   const authority = window.AuthorityClient;
-  const customFields = {
-    arena: {size:'size', bots:'bots', speed:'speed', warning:'warning'},
-    shadow: {delay:'delay', shadowCount:'count', obstacles:'obstacles', laser:'laser', zones:'zones'},
-    trust: {speed:'speed', frequency:'frequency', fake:'fake', reverse:'reverse', swap:'swap', illusion:'illusion'},
+  const customRules = {
+    arena: {
+      size: {label: 'Arenagrösse'},
+      bots: {label: 'Bots'},
+      speed: {label: 'Tempo'},
+      warning: {label: 'Vorwarnung'},
+    },
+    shadow: {
+      delay: {label: 'Schattenverzögerung', unit: ' s'},
+      shadowCount: {label: 'Schattenanzahl', input: 'count'},
+      obstacles: {label: 'Hindernisse'},
+      laser: {label: 'Laser'},
+      zones: {label: 'Gefahrenzonen'},
+    },
+    trust: {
+      speed: {label: 'Tempo'},
+      frequency: {label: 'Häufigkeit', text: true},
+      fake: {label: 'Täuschungen'},
+      reverse: {label: 'Umkehr'},
+      swap: {label: 'Farbwechsel'},
+      illusion: {label: 'Täuschungseffekt'},
+    },
   };
   function field(name) {
     return panel.querySelector(`[data-${name}]`);
@@ -225,10 +243,10 @@
     const variant = field(game + '-variant').value;
     const difficulty = Number(field(game + '-difficulty').value);
     const rules = field(game + '-custom').checked ? Object.fromEntries(
-      Object.entries(customFields[game]).map(([key, name]) => {
-        const control = field(game + '-' + name);
+      Object.entries(customRules[game]).map(([key, {input = key, text}]) => {
+        const control = field(game + '-' + input);
         if (control.type === 'checkbox') return [key, control.checked];
-        return [key, key === 'frequency' ? control.value : Number(control.value)];
+        return [key, text ? control.value : Number(control.value)];
       })
     ) : null;
     return {mode, variant, difficulty, rules};
@@ -251,18 +269,15 @@
     if (lobby.status !== 'waiting') finishRulesEdit();
     const labels = {normal: 'Classic', reverse: 'Umkehrmodus', time30: '30 s',
       time60: '60 s', time120: '120 s', rotation: 'Random Rotation'};
-    const ruleLabels = {size: 'Arenagrösse', bots: 'Bots', speed: 'Tempo', warning: 'Vorwarnung',
-      delay: 'Schattenverzögerung', shadowCount: 'Schattenanzahl', obstacles: 'Hindernisse',
-      laser: 'Laser', zones: 'Gefahrenzonen', frequency: 'Häufigkeit', fake: 'Täuschungen',
-      reverse: 'Umkehr', swap: 'Farbwechsel', illusion: 'Täuschungseffekt'};
     const {variant, difficulty, rules} = lobby.settings;
     const gameName = [...gameSelect.options].find(option => option.value === lobby.game)?.textContent;
     const modeName = lobby.mode === 'coop' ? 'CO-OP' : 'VERSUS';
     const parts = [gameName, modeName, labels[variant] ?? variant, `Schwierigkeit ${difficulty + 1}`];
     if (rules) {
       for (const [key, value] of Object.entries(rules)) {
-        const shown = typeof value === 'boolean' ? (value ? 'an' : 'aus') : key === 'delay' ? value + ' s' : value;
-        parts.push(`${ruleLabels[key]} ${shown}`);
+        const {label = key, unit = ''} = customRules[lobby.game]?.[key] ?? {};
+        const shown = typeof value === 'boolean' ? (value ? 'an' : 'aus') : value + unit;
+        parts.push(`${label} ${shown}`);
       }
     }
     const summary = parts.join(' · ');
@@ -511,8 +526,8 @@
       field(game + '-difficulty').value = String(difficulty);
       field(game + '-custom').checked = !!rules;
       if (rules) {
-        for (const [key, name] of Object.entries(customFields[game])) {
-          const control = field(game + '-' + name);
+        for (const [key, {input = key}] of Object.entries(customRules[game])) {
+          const control = field(game + '-' + input);
           if (control.type === 'checkbox') control.checked = rules[key];
           else control.value = String(rules[key]);
         }
