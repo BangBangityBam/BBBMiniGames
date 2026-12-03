@@ -1469,6 +1469,14 @@
               </form>
               <p data-pixel-profile-status role="status" hidden></p>
             </details>
+            <details data-arena-profile hidden>
+              <summary>Deine Arena-Fähigkeit</summary>
+              <form class="lobby-fields" data-arena-profile-form>
+                <label>Fähigkeit <select data-arena-profile-skill><option value="none">Keine</option><option value="safeZone">Safe Zone</option><option id="arena-swap" value="swapEnemy">Swap</option><option value="jump">Jump</option></select></label>
+                <button type="submit" data-arena-profile-save>Auswahl speichern</button>
+              </form>
+              <p data-arena-profile-status role="status" hidden></p>
+            </details>
             <button type="button" data-ready-toggle hidden>Bereit melden</button>
             <p data-ready-status role="status" hidden></p>
             <button type="button" data-start-friend hidden disabled>Spiel starten</button>
@@ -1582,9 +1590,9 @@
     <script defer src="./pixel-view.js" integrity="sha256-Quo9lpgWSY13lLytGPe1EWZq/GnCO2Imxfdkt/v7EqI="></script>
     <script defer src="./trust-view.js" integrity="sha256-As1avNIFfTV7bNumDJbNgoXg98WpkNUWgllhVXPrteo="></script>
     <script defer src="./shadow-view.js" integrity="sha256-v4G042ZqxrIQAcDFcHRW2La2qEcHqsfKXtmp5rE1RHk="></script>
-    <script defer src="./arena-view.js" integrity="sha256-2tTjp0LQX6gnNJDbhlUqAC8D5HRrmbWhG8tRuwmo8MI="></script>
+    <script defer src="./arena-view.js" integrity="sha256-rxKBwX48BnO6aPj/oUs7Ng899QGmxKtuG4sf2/MWQiU="></script>
     <script defer src="./authority-config.js" integrity="sha256-ovgW4NyTbJBKCkUyXnQR1Zd6r0UjPVw8eHlOzp15qOA="></script>
     <script defer src="./authority-client.js" integrity="sha256-QH2yZaPXWk90rVf7DArdKtI1+Wt0MPyTm42YIM2Pvws="></script>
-    <script defer src="./lobby.js" integrity="sha256-6nV4eOunSKygPtFJu4+VzvppkTWBv1nx90zX5NLoZ1Y="></script>
+    <script defer src="./lobby.js" integrity="sha256-stfPanImFJetOOn845xFqwkCMQezJd+lO2aQrMg37YQ="></script>
   </body>
 </html>
