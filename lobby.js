@@ -1,16 +1,33 @@
 (() => {
   'use strict';
-  // Local transport only: same-origin browser contexts in the same storage partition.
   const panel = document.getElementById('onlineLobby');
   if (!panel) return;
   const create = panel.querySelector('[data-create]');
   const link = panel.querySelector('[data-link]');
   const status = panel.querySelector('[data-status]');
+  const launcher = document.getElementById('openOnlineLobby');
+  const join = panel.querySelector('[data-join]');
+  const inviteField = join.querySelector('input');
+  const peerSettings = panel.querySelector('[data-peer-settings]');
+  const movement = panel.querySelector('[data-controls]');
+  const gameSelect = panel.querySelector('[data-game]');
+  const settings = panel.querySelectorAll('[data-settings]');
+
+  function showSettings() {
+    for (const group of settings) group.hidden = group.dataset.settings !== gameSelect.value;
+  }
+  gameSelect.addEventListener('change', showSettings);
+  showSettings();
+  function showLobby() {
+    if (!panel.open) panel.showModal();
+  }
+  launcher.addEventListener('click', showLobby);
   let authorityStop, authorityClient, rtc, enrollment, resumeTransport, generation=0, match, frame;
   const start=panel.querySelector('[data-start]'), mode=panel.querySelector('[data-mode]'), view=panel.querySelector('[data-view]');
-  function stopMatch(){controls(false);clearInterval(frame);frame=null;match?.dispose();match=null;if(start)start.disabled=true;if(view)view.textContent='';}
+  function stopMatch(){movement.hidden=true;controls(false);clearInterval(frame);frame=null;match?.dispose();match=null;if(start)start.disabled=true;if(view)view.textContent='';}
   function setupMatch(){if(match||!start||!window.ArcadeMatch)return;
     match=ArcadeMatch.create({host:role==='host',send:raw=>{if(channel)send({type:'match',raw});else rtc.send(raw);},onUnlock:()=>{if(guestColor)guestColor.disabled=false;if(guestPalette)guestPalette.disabled=false;if(guestSkill)guestSkill.disabled=false;if(guestShadow)guestShadow.disabled=false;if(guestTrust)guestTrust.disabled=false;},onStartTimeout:()=>{if(state==='paired'){start.disabled=false;status.textContent='Start fehlgeschlagen – erneut versuchen';}},onLock:()=>{if(guestColor)guestColor.disabled=true;if(guestPalette)guestPalette.disabled=true;if(guestSkill)guestSkill.disabled=true;if(guestShadow)guestShadow.disabled=true;if(guestTrust)guestTrust.disabled=true;},onStart:()=>{let last=performance.now();frame=setInterval(()=>{const now=performance.now();match?.tick((now-last)/1000);last=now;},50);},onSnapshot:s=>{
+      movement.hidden=false;
       if(guestColor)guestColor.disabled=true;if(guestPalette)guestPalette.disabled=true;if(guestSkill)guestSkill.disabled=true;if(guestShadow)guestShadow.disabled=true;if(guestTrust)guestTrust.disabled=true;
       arena=s.game==="arena"||s.game==="shadow"||s.game==="trust";
       controls(!s.ended && !(s.count>0) && !(s.rotationLeft>0) && !!(arena?s.players:s.boards)?.[role==='host'?0:1]?.alive);
@@ -92,6 +109,7 @@
     }catch(e){if(current===generation)status.textContent=String(e);}
   }
   function open(room, host) {
+    showLobby();
     close(); token = room; role = host ? 'host' : 'guest';
     if (!new URL(location.href).searchParams.has('localLobby')) {
       const current= generation;
@@ -125,35 +143,100 @@
   }
   create.addEventListener('click', () => open(ArcadeOnline.parse(ArcadeOnline.invitation(location.href)), true));
   window.addEventListener('pagehide', close);
-  // Deployment-owned allowlist; no public authority has been selected yet.
+  panel.addEventListener('close', () => {
+    close();
+    create.disabled = false;
+    link.hidden = movement.hidden = true;
+    link.value = inviteField.value = '';
+    join.hidden = false;
+    peerSettings.hidden = false;
+    status.textContent = 'Keine Lobby';
+  });
+
   const trustedOrigins = window.AuthorityConfig?.trustedOrigins || Object.freeze([]);
-  if (window.AuthorityClient) {
+  const authority = window.AuthorityClient;
+
+  function connectAuthority(invite) {
+    showLobby();
+    close();
+    join.hidden = true;
+    peerSettings.hidden = true;
+    status.textContent = 'Einladung wird geprüft …';
+    const current = generation;
+    authority.redeemWithRetry(invite, {trustedOrigins}).then(client => {
+      if (current !== generation) return;
+      authorityClient = client;
+      status.textContent = 'Server-Verbindung wird aufgebaut …';
+      authorityStop = client.watch({
+        onSnapshot(s) {
+          if (current !== generation) return;
+          movement.hidden = false;
+          status.textContent = s.ended ? 'Server-Partie beendet' : 'Server-Partie verbunden';
+          arena = ['arena', 'shadow', 'trust'].includes(s.game);
+          const i = s.viewer, own = (arena ? s.players : s.boards)?.[i];
+          controls([0, 1].includes(i) && !!own?.alive && !s.ended && !(s.count > 0) && !(s.rotationLeft > 0));
+          if (skillButton) {
+            const a = s.game === 'arena' ? s.abilities?.[i] : own;
+            skillButton.hidden = !a?.skill || a.skill === 'none';
+            skillButton.disabled = !playable || !!a?.armed || !!a?.used || (a?.cooldown || 0) > 0 || (a?.readyAt || 0) > (s.clock || 0);
+            skillButton.textContent = a?.skill || '';
+          }
+          if (pullButton) {
+            pullButton.hidden = s.game !== 'arena' || s.type !== 'coop';
+            pullButton.disabled = !playable || pullButton.hidden || s.pullReady?.[i] > s.clock;
+          }
+          const renderer = s.game === 'trust' ? window.TrustView : s.game === 'shadow' ? window.ShadowView : s.game === 'arena' ? window.ArenaView : window.PixelView;
+          const svg = renderer?.render(s);
+          if (svg) view.replaceChildren(svg);
+          else view.textContent = renderer?.summary(s) || '';
+        },
+        onError() {
+          if (current !== generation) return;
+          controls(false);
+          status.textContent = 'Server-Verbindung unterbrochen – Wiederverbindung …';
+        }
+      });
+    }).catch(() => {
+      if (current !== generation) return;
+      join.hidden = false;
+      peerSettings.hidden = false;
+      status.textContent = 'Einladung konnte nicht eingelöst werden';
+      inviteField.focus();
+    });
+  }
+
+  join.addEventListener('submit', event => {
+    event.preventDefault();
+    const value = inviteField.value.trim();
+    inviteField.value = '';
     try {
-      const invite = window.AuthorityClient.consumeInvitation({location,history:window.history},{trustedOrigins});
+      const url = new URL(value);
+      if (url.username || url.password || url.origin !== location.origin ||
+          ![new URL('./', location.href).pathname, new URL('./index.html', location.href).pathname].includes(url.pathname)) throw Error();
+      const invite = authority.consumeInvitation({location: url, history: {replaceState() {}}}, {trustedOrigins});
+      if (!invite) throw Error();
+      connectAuthority(invite);
+    } catch {
+      status.textContent = 'Server-Einladung ungültig oder nicht freigegeben';
+      inviteField.focus();
+    }
+  });
+
+  function openInvitation() {
+    try {
+      const invite = authority?.consumeInvitation({location, history: window.history}, {trustedOrigins});
       if (invite) {
-        create.disabled=true;
-        status.textContent='Einladung wird geprüft …';
-        const current=generation;
-        window.AuthorityClient.redeemWithRetry(invite,{trustedOrigins}).then(client=>{
-          if(current!==generation)return;
-          authorityClient=client;
-          status.textContent='Server-Verbindung wird aufgebaut …';
-          authorityStop=client.watch({onSnapshot:s=>{
-            if(current!==generation)return;
-            status.textContent=s.ended?'Server-Partie beendet':'Server-Partie verbunden';
-            arena=['arena','shadow','trust'].includes(s.game);
-            const i=s.viewer, own=(arena?s.players:s.boards)?.[i];
-            controls([0,1].includes(i)&&!!own?.alive&&!s.ended&&!(s.count>0)&&!(s.rotationLeft>0));
-            if(skillButton){const a=s.game==='arena'?s.abilities?.[i]:own;skillButton.hidden=!a?.skill||a.skill==='none';skillButton.disabled=!playable||!!a?.armed||!!a?.used||(a?.cooldown||0)>0||(a?.readyAt||0)>(s.clock||0);skillButton.textContent=a?.skill||'';}
-            if(pullButton){pullButton.hidden=s.game!=='arena'||s.type!=='coop';pullButton.disabled=!playable||pullButton.hidden||s.pullReady?.[i]>s.clock;}
-            const renderer=s.game==='trust'?window.TrustView:s.game==='shadow'?window.ShadowView:s.game==='arena'?window.ArenaView:window.PixelView;
-            if(view){const svg=renderer?.render(s);if(svg&&view.ownerDocument)view.replaceChildren(svg);else view.textContent=renderer?.summary(s)||'';}
-          },onError:()=>{if(current===generation){controls(false);status.textContent='Server-Verbindung unterbrochen – Wiederverbindung …';}}});
-        }).catch(()=>{if(current===generation){status.textContent='Einladung konnte nicht eingelöst werden';create.disabled=false;}});
+        connectAuthority(invite);
         return;
       }
-    } catch {status.textContent='Server-Einladung ungültig oder nicht freigegeben';return;}
+    } catch {
+      showLobby();
+      status.textContent = 'Server-Einladung ungültig oder nicht freigegeben';
+      return;
+    }
+    const invited = ArcadeOnline.parse(location.href);
+    if (invited) open(invited, false);
   }
-  const invited = ArcadeOnline.parse(location.href);
-  if (invited) open(invited, false);
+  window.addEventListener('hashchange', openInvitation);
+  openInvitation();
 })();
