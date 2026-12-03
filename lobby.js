@@ -25,6 +25,10 @@
   const shadowProfileForm = panel.querySelector('[data-shadow-profile-form]');
   const shadowProfileSave = panel.querySelector('[data-shadow-profile-save]');
   const shadowProfileStatus = panel.querySelector('[data-shadow-profile-status]');
+  const trustProfile = panel.querySelector('[data-trust-profile]');
+  const trustProfileForm = panel.querySelector('[data-trust-profile-form]');
+  const trustProfileSave = panel.querySelector('[data-trust-profile-save]');
+  const trustProfileStatus = panel.querySelector('[data-trust-profile-status]');
   const editRules = panel.querySelector('[data-edit-rules]');
   const saveRules = panel.querySelector('[data-save-rules]');
   const cancelRules = panel.querySelector('[data-cancel-rules]');
@@ -49,7 +53,7 @@
   }
   launcher.addEventListener('click', showLobby);
   let authorityStop, authorityClient, friendLobby, rtc, enrollment, resumeTransport, generation=0, match, frame;
-  let lobbyState, savedPixelProfile, savedArenaSkill, savedShadowSkill, rulesRevision = null, lobbyWritePending = false, lobbyWrite = 0;
+  let lobbyState, savedPixelProfile, savedArenaSkill, savedShadowSkill, savedTrustSkill, rulesRevision = null, lobbyWritePending = false, lobbyWrite = 0;
   const start=panel.querySelector('[data-start]'), mode=panel.querySelector('[data-mode]'), view=panel.querySelector('[data-view]');
   function stopMatch(){movement.hidden=true;controls(false);clearInterval(frame);frame=null;match?.dispose();match=null;if(start)start.disabled=true;if(view)view.textContent='';}
   function setupMatch(){if(match||!start||!window.ArcadeMatch)return;
@@ -126,12 +130,15 @@
     pixelProfile.hidden = pixelProfileStatus.hidden = true;
     arenaProfile.hidden = arenaProfileStatus.hidden = true;
     shadowProfile.hidden = shadowProfileStatus.hidden = true;
+    trustProfile.hidden = trustProfileStatus.hidden = true;
     pixelProfile.open = pixelProfileSave.disabled = false;
     savedPixelProfile = null;
     arenaProfile.open = arenaProfileSave.disabled = false;
     savedArenaSkill = null;
     shadowProfile.open = shadowProfileSave.disabled = false;
     savedShadowSkill = null;
+    trustProfile.open = trustProfileSave.disabled = false;
+    savedTrustSkill = null;
     lobbySlots.replaceChildren();
     link.value = '';
     clearInterval(timer); timer=null;
@@ -315,6 +322,12 @@
       if (skill !== savedShadowSkill) field('shadow-profile-skill').value = skill;
       savedShadowSkill = skill;
     }
+    trustProfile.hidden = lobby.game !== 'trust' || lobby.mode !== 'versus' || !own || lobby.status !== 'waiting' || rulesRevision !== null;
+    if (!trustProfile.hidden) {
+      const skill = lobby.preferences.skill ?? 'focus';
+      if (skill !== savedTrustSkill) field('trust-profile-skill').value = skill;
+      savedTrustSkill = skill;
+    }
     readyToggle.hidden = !own || lobby.status !== 'waiting' || rulesRevision !== null;
     const readyLabel = own?.ready ? 'Nicht mehr bereit' : 'Bereit melden';
     if (readyToggle.textContent !== readyLabel) readyToggle.textContent = readyLabel;
@@ -343,6 +356,7 @@
     pixelProfile.hidden = pixelProfileStatus.hidden = true;
     arenaProfile.hidden = arenaProfileStatus.hidden = true;
     shadowProfile.hidden = shadowProfileStatus.hidden = true;
+    trustProfile.hidden = trustProfileStatus.hidden = true;
     link.value = '';
     watchAuthorityMatch(matchClient, current);
     return true;
@@ -466,6 +480,13 @@
     event.preventDefault();
     void saveProfile(shadowProfile, shadowProfileSave, shadowProfileStatus, {
       skill: field('shadow-profile-skill').value,
+    });
+  });
+
+  trustProfileForm.addEventListener('submit', event => {
+    event.preventDefault();
+    void saveProfile(trustProfile, trustProfileSave, trustProfileStatus, {
+      skill: field('trust-profile-skill').value,
     });
   });
 
@@ -613,12 +634,13 @@
         status.textContent = s.ended ? 'Server-Partie beendet'
           : s.waitingForPlayers ? 'Warte auf die Verbindung der Mitspieler …' : 'Server-Partie verbunden';
         arena = ['arena', 'shadow', 'trust'].includes(s.game);
-        const i = s.viewer, own = arena ? s.players?.[i] : s.board ?? s.boards?.[i];
+        const i = s.viewer, own = s.board ?? (arena ? s.players?.[i] : s.boards?.[i]);
         controls(Number.isInteger(i) && !!own?.alive && !s.waitingForPlayers && !s.ended && !(s.count > 0) && !(s.rotationLeft > 0));
         if (skillButton) {
           const a = s.game === 'arena' ? s.abilities?.[i] : own;
           skillButton.hidden = !a?.skill || a.skill === 'none';
-          skillButton.disabled = !playable || !!a?.armed || !!a?.used || (a?.cooldown || 0) > 0 || (a?.readyAt || 0) > (s.clock || 0);
+          const focusNeedsHazards = s.game === 'trust' && a?.skill === 'focus' && s.board?.hazards?.length === 0;
+          skillButton.disabled = !playable || focusNeedsHazards || !!a?.armed || !!a?.used || (a?.cooldown || 0) > 0 || (a?.readyAt || 0) > (s.clock || 0);
           skillButton.textContent = a?.skill || '';
         }
         if (pullButton) {

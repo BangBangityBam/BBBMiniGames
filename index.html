@@ -1485,6 +1485,14 @@
               </form>
               <p data-shadow-profile-status role="status" hidden></p>
             </details>
+            <details data-trust-profile hidden>
+              <summary>Deine Trust-Fähigkeit</summary>
+              <form class="lobby-fields" data-trust-profile-form>
+                <label>Fähigkeit <select data-trust-profile-skill><option value="focus">Focus</option><option value="confusion">Confusion</option></select></label>
+                <button type="submit" data-trust-profile-save>Auswahl speichern</button>
+              </form>
+              <p data-trust-profile-status role="status" hidden></p>
+            </details>
             <button type="button" data-ready-toggle hidden>Bereit melden</button>
             <p data-ready-status role="status" hidden></p>
             <button type="button" data-start-friend hidden disabled>Spiel starten</button>
@@ -1596,11 +1604,11 @@
     <script defer src="./trust-online.js" integrity="sha256-SXAmwsJSEaCVEvhGPRizP68vAZS7A78z6FUdRcIYjeQ="></script>
     <script defer src="./match-network.js" integrity="sha256-1bP6eJKzG5AV+CHDRRRs4THKi6YNcyW2upte/1peOaA="></script>
     <script defer src="./pixel-view.js" integrity="sha256-Quo9lpgWSY13lLytGPe1EWZq/GnCO2Imxfdkt/v7EqI="></script>
-    <script defer src="./trust-view.js" integrity="sha256-As1avNIFfTV7bNumDJbNgoXg98WpkNUWgllhVXPrteo="></script>
+    <script defer src="./trust-view.js" integrity="sha256-IqHvKz1kDCk+zBYmSMxsM6hT18i3WzFvy/JQj4bjDMM="></script>
     <script defer src="./shadow-view.js" integrity="sha256-rgQCXfWigIap5qiFyJrB8QFQ9WffXypty1bA+BUGH4c="></script>
     <script defer src="./arena-view.js" integrity="sha256-rxKBwX48BnO6aPj/oUs7Ng899QGmxKtuG4sf2/MWQiU="></script>
     <script defer src="./authority-config.js" integrity="sha256-ovgW4NyTbJBKCkUyXnQR1Zd6r0UjPVw8eHlOzp15qOA="></script>
     <script defer src="./authority-client.js" integrity="sha256-QH2yZaPXWk90rVf7DArdKtI1+Wt0MPyTm42YIM2Pvws="></script>
-    <script defer src="./lobby.js" integrity="sha256-8OXxw5IuS2z0y4u+4GBu3oLEEisD6+/Gu61G+cIwppY="></script>
+    <script defer src="./lobby.js" integrity="sha256-n1ffLF7rZRrpBmREMnIWLQFQuRco0+5Np+TFohF86Qc="></script>
   </body>
 </html>
