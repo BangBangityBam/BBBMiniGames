@@ -1477,6 +1477,14 @@
               </form>
               <p data-arena-profile-status role="status" hidden></p>
             </details>
+            <details data-shadow-profile hidden>
+              <summary>Deine Shadow-Fähigkeit</summary>
+              <form class="lobby-fields" data-shadow-profile-form>
+                <label>Fähigkeit <select data-shadow-profile-skill><option value="none">Keine</option><option value="freeze">Shadow Freeze</option><option value="erase">Shadow Erase</option><option value="reverse">Shadow Reverse</option><option value="reveal">Reveal</option></select></label>
+                <button type="submit" data-shadow-profile-save>Auswahl speichern</button>
+              </form>
+              <p data-shadow-profile-status role="status" hidden></p>
+            </details>
             <button type="button" data-ready-toggle hidden>Bereit melden</button>
             <p data-ready-status role="status" hidden></p>
             <button type="button" data-start-friend hidden disabled>Spiel starten</button>
@@ -1589,10 +1597,10 @@
     <script defer src="./match-network.js" integrity="sha256-1bP6eJKzG5AV+CHDRRRs4THKi6YNcyW2upte/1peOaA="></script>
     <script defer src="./pixel-view.js" integrity="sha256-Quo9lpgWSY13lLytGPe1EWZq/GnCO2Imxfdkt/v7EqI="></script>
     <script defer src="./trust-view.js" integrity="sha256-As1avNIFfTV7bNumDJbNgoXg98WpkNUWgllhVXPrteo="></script>
-    <script defer src="./shadow-view.js" integrity="sha256-v4G042ZqxrIQAcDFcHRW2La2qEcHqsfKXtmp5rE1RHk="></script>
+    <script defer src="./shadow-view.js" integrity="sha256-rgQCXfWigIap5qiFyJrB8QFQ9WffXypty1bA+BUGH4c="></script>
     <script defer src="./arena-view.js" integrity="sha256-rxKBwX48BnO6aPj/oUs7Ng899QGmxKtuG4sf2/MWQiU="></script>
     <script defer src="./authority-config.js" integrity="sha256-ovgW4NyTbJBKCkUyXnQR1Zd6r0UjPVw8eHlOzp15qOA="></script>
     <script defer src="./authority-client.js" integrity="sha256-QH2yZaPXWk90rVf7DArdKtI1+Wt0MPyTm42YIM2Pvws="></script>
-    <script defer src="./lobby.js" integrity="sha256-stfPanImFJetOOn845xFqwkCMQezJd+lO2aQrMg37YQ="></script>
+    <script defer src="./lobby.js" integrity="sha256-8OXxw5IuS2z0y4u+4GBu3oLEEisD6+/Gu61G+cIwppY="></script>
   </body>
 </html>

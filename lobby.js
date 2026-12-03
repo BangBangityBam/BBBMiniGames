@@ -21,6 +21,10 @@
   const arenaProfileForm = panel.querySelector('[data-arena-profile-form]');
   const arenaProfileSave = panel.querySelector('[data-arena-profile-save]');
   const arenaProfileStatus = panel.querySelector('[data-arena-profile-status]');
+  const shadowProfile = panel.querySelector('[data-shadow-profile]');
+  const shadowProfileForm = panel.querySelector('[data-shadow-profile-form]');
+  const shadowProfileSave = panel.querySelector('[data-shadow-profile-save]');
+  const shadowProfileStatus = panel.querySelector('[data-shadow-profile-status]');
   const editRules = panel.querySelector('[data-edit-rules]');
   const saveRules = panel.querySelector('[data-save-rules]');
   const cancelRules = panel.querySelector('[data-cancel-rules]');
@@ -45,7 +49,7 @@
   }
   launcher.addEventListener('click', showLobby);
   let authorityStop, authorityClient, friendLobby, rtc, enrollment, resumeTransport, generation=0, match, frame;
-  let lobbyState, savedPixelProfile, savedArenaSkill, rulesRevision = null, lobbyWritePending = false, lobbyWrite = 0;
+  let lobbyState, savedPixelProfile, savedArenaSkill, savedShadowSkill, rulesRevision = null, lobbyWritePending = false, lobbyWrite = 0;
   const start=panel.querySelector('[data-start]'), mode=panel.querySelector('[data-mode]'), view=panel.querySelector('[data-view]');
   function stopMatch(){movement.hidden=true;controls(false);clearInterval(frame);frame=null;match?.dispose();match=null;if(start)start.disabled=true;if(view)view.textContent='';}
   function setupMatch(){if(match||!start||!window.ArcadeMatch)return;
@@ -121,10 +125,13 @@
     startFriend.disabled = true;
     pixelProfile.hidden = pixelProfileStatus.hidden = true;
     arenaProfile.hidden = arenaProfileStatus.hidden = true;
+    shadowProfile.hidden = shadowProfileStatus.hidden = true;
     pixelProfile.open = pixelProfileSave.disabled = false;
     savedPixelProfile = null;
     arenaProfile.open = arenaProfileSave.disabled = false;
     savedArenaSkill = null;
+    shadowProfile.open = shadowProfileSave.disabled = false;
+    savedShadowSkill = null;
     lobbySlots.replaceChildren();
     link.value = '';
     clearInterval(timer); timer=null;
@@ -302,6 +309,12 @@
       if (skill !== savedArenaSkill || (endless && select.value === 'swapEnemy')) select.value = skill;
       savedArenaSkill = skill;
     }
+    shadowProfile.hidden = lobby.game !== 'shadow' || !own || lobby.status !== 'waiting' || rulesRevision !== null;
+    if (!shadowProfile.hidden) {
+      const skill = lobby.preferences.skill ?? 'none';
+      if (skill !== savedShadowSkill) field('shadow-profile-skill').value = skill;
+      savedShadowSkill = skill;
+    }
     readyToggle.hidden = !own || lobby.status !== 'waiting' || rulesRevision !== null;
     const readyLabel = own?.ready ? 'Nicht mehr bereit' : 'Bereit melden';
     if (readyToggle.textContent !== readyLabel) readyToggle.textContent = readyLabel;
@@ -329,6 +342,7 @@
     createInvite.hidden = copyInvite.hidden = inviteStatus.hidden = link.hidden = startFriend.hidden = startStatus.hidden = true;
     pixelProfile.hidden = pixelProfileStatus.hidden = true;
     arenaProfile.hidden = arenaProfileStatus.hidden = true;
+    shadowProfile.hidden = shadowProfileStatus.hidden = true;
     link.value = '';
     watchAuthorityMatch(matchClient, current);
     return true;
@@ -445,6 +459,13 @@
     event.preventDefault();
     void saveProfile(arenaProfile, arenaProfileSave, arenaProfileStatus, {
       skill: field('arena-profile-skill').value,
+    });
+  });
+
+  shadowProfileForm.addEventListener('submit', event => {
+    event.preventDefault();
+    void saveProfile(shadowProfile, shadowProfileSave, shadowProfileStatus, {
+      skill: field('shadow-profile-skill').value,
     });
   });
 
