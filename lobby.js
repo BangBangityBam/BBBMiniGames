@@ -13,6 +13,10 @@
   const readyStatus = panel.querySelector('[data-ready-status]');
   const startFriend = panel.querySelector('[data-start-friend]');
   const startStatus = panel.querySelector('[data-start-status]');
+  const pixelProfile = panel.querySelector('[data-pixel-profile]');
+  const pixelProfileForm = panel.querySelector('[data-pixel-profile-form]');
+  const pixelProfileSave = panel.querySelector('[data-pixel-profile-save]');
+  const pixelProfileStatus = panel.querySelector('[data-pixel-profile-status]');
   const editRules = panel.querySelector('[data-edit-rules]');
   const saveRules = panel.querySelector('[data-save-rules]');
   const cancelRules = panel.querySelector('[data-cancel-rules]');
@@ -37,7 +41,7 @@
   }
   launcher.addEventListener('click', showLobby);
   let authorityStop, authorityClient, friendLobby, rtc, enrollment, resumeTransport, generation=0, match, frame;
-  let lobbyState, rulesRevision = null, lobbyWritePending = false, lobbyWrite = 0;
+  let lobbyState, savedPixelProfile, rulesRevision = null, lobbyWritePending = false, lobbyWrite = 0;
   const start=panel.querySelector('[data-start]'), mode=panel.querySelector('[data-mode]'), view=panel.querySelector('[data-view]');
   function stopMatch(){movement.hidden=true;controls(false);clearInterval(frame);frame=null;match?.dispose();match=null;if(start)start.disabled=true;if(view)view.textContent='';}
   function setupMatch(){if(match||!start||!window.ArcadeMatch)return;
@@ -111,6 +115,9 @@
     lobbyRules.hidden = createInvite.hidden = copyInvite.hidden = inviteStatus.hidden = link.hidden = true;
     lobbySlots.hidden = readyToggle.hidden = readyStatus.hidden = startFriend.hidden = startStatus.hidden = true;
     startFriend.disabled = true;
+    pixelProfile.hidden = pixelProfileStatus.hidden = true;
+    pixelProfile.open = pixelProfileSave.disabled = false;
+    savedPixelProfile = null;
     lobbySlots.replaceChildren();
     link.value = '';
     clearInterval(timer); timer=null;
@@ -267,6 +274,17 @@
     }
     lobbySlots.hidden = false;
     const own = lobby.players.find(player => player.id === lobby.viewerId);
+    pixelProfile.hidden = lobby.game !== 'pixel' || !own || lobby.status !== 'waiting' || rulesRevision !== null;
+    if (!pixelProfile.hidden) {
+      const {skill = 'none', vision = 0, color = own.slot ? '#f6c65b' : '#55e5e5'} = lobby.preferences;
+      const profile = JSON.stringify([skill, vision, color]);
+      if (profile !== savedPixelProfile) {
+        field('pixel-profile-skill').value = skill;
+        field('pixel-profile-vision').value = String(vision);
+        field('pixel-profile-color').value = color;
+        savedPixelProfile = profile;
+      }
+    }
     readyToggle.hidden = !own || lobby.status !== 'waiting' || rulesRevision !== null;
     const readyLabel = own?.ready ? 'Nicht mehr bereit' : 'Bereit melden';
     if (readyToggle.textContent !== readyLabel) readyToggle.textContent = readyLabel;
@@ -292,6 +310,7 @@
     finishRulesEdit();
     lobbyRules.hidden = lobbySlots.hidden = readyToggle.hidden = readyStatus.hidden = editRules.hidden = rulesStatus.hidden = true;
     createInvite.hidden = copyInvite.hidden = inviteStatus.hidden = link.hidden = startFriend.hidden = startStatus.hidden = true;
+    pixelProfile.hidden = pixelProfileStatus.hidden = true;
     link.value = '';
     watchAuthorityMatch(matchClient, current);
     return true;
@@ -367,6 +386,36 @@
         lobbyWrite++;
         lobbyWritePending = false;
         startFriend.disabled = startFriend.hidden || !canStartFriend(lobbyState);
+      }
+    }
+  });
+
+  pixelProfileForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!friendLobby || pixelProfile.hidden || lobbyWritePending) return;
+    const preferences = {
+      skill: field('pixel-profile-skill').value,
+      vision: Number(field('pixel-profile-vision').value),
+      color: field('pixel-profile-color').value,
+    };
+    const current = generation;
+    lobbyWrite++;
+    lobbyWritePending = pixelProfileSave.disabled = readyToggle.disabled = startFriend.disabled = true;
+    pixelProfileStatus.hidden = true;
+    try {
+      const lobby = await friendLobby.updatePreferences(preferences, lobbyState.settingsRevision);
+      if (current !== generation) return;
+      showFriendLobby(lobby);
+      pixelProfileStatus.textContent = 'Auswahl gespeichert';
+    } catch {
+      if (current !== generation) return;
+      pixelProfileStatus.textContent = 'Auswahl konnte nicht gespeichert werden';
+    } finally {
+      if (current === generation) {
+        lobbyWrite++;
+        lobbyWritePending = pixelProfileSave.disabled = readyToggle.disabled = false;
+        startFriend.disabled = startFriend.hidden || !canStartFriend(lobbyState);
+        pixelProfileStatus.hidden = false;
       }
     }
   });
@@ -515,7 +564,7 @@
         status.textContent = s.ended ? 'Server-Partie beendet'
           : s.waitingForPlayers ? 'Warte auf die Verbindung der Mitspieler …' : 'Server-Partie verbunden';
         arena = ['arena', 'shadow', 'trust'].includes(s.game);
-        const i = s.viewer, own = (arena ? s.players : s.boards)?.[i];
+        const i = s.viewer, own = arena ? s.players?.[i] : s.board ?? s.boards?.[i];
         controls(Number.isInteger(i) && !!own?.alive && !s.waitingForPlayers && !s.ended && !(s.count > 0) && !(s.rotationLeft > 0));
         if (skillButton) {
           const a = s.game === 'arena' ? s.abilities?.[i] : own;
