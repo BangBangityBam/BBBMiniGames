@@ -119,6 +119,10 @@ function createLobbyMember({base,lobbyId,token},{trustedOrigins,fetcher=globalTh
    const {lobby}=await requestLobby(base,path+'/preferences',token,{fetcher,timeout,method:'POST',body:{preferences,settingsRevision}});
    return lobby;
   },
+  async openSeats(settingsRevision){
+   const {lobby}=await requestLobby(base,path+'/fill',token,{fetcher,timeout,method:'POST',body:{settingsRevision}});
+   return lobby;
+  },
   async start(settingsRevision){
    const {lobby}=await requestLobby(base,path+'/start',token,{fetcher,timeout,method:'POST',body:{settingsRevision}});
    return lobby;

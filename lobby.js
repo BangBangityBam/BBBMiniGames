@@ -5,6 +5,8 @@
   const create = panel.querySelector('[data-create]');
   const createFriend = panel.querySelector('[data-create-friend]');
   const searchPublic = panel.querySelector('[data-search-public]');
+  const fillFriend = panel.querySelector('[data-fill-friend]');
+  const fillStatus = panel.querySelector('[data-fill-status]');
   const createInvite = panel.querySelector('[data-create-invite]');
   const copyInvite = panel.querySelector('[data-copy-invite]');
   const inviteStatus = panel.querySelector('[data-invite-status]');
@@ -123,7 +125,7 @@
     lobbyState = null;
     lobbyWritePending = readyToggle.disabled = saveRules.disabled = cancelRules.disabled = false;
     finishRulesEdit();
-    editRules.hidden = rulesStatus.hidden = true;
+    editRules.hidden = rulesStatus.hidden = fillFriend.hidden = fillStatus.hidden = true;
     createFriend.disabled = createInvite.disabled = false;
     lobbyRules.hidden = createInvite.hidden = copyInvite.hidden = inviteStatus.hidden = link.hidden = true;
     lobbySlots.hidden = readyToggle.hidden = readyStatus.hidden = startFriend.hidden = startStatus.hidden = true;
@@ -274,7 +276,8 @@
     if (lobbyRules.textContent !== summary) lobbyRules.textContent = summary;
     lobbyRules.hidden = false;
     const title = lobby.visibility === 'public' ? 'Öffentliche Lobby' : 'Freundeslobby';
-    const message = `${title} · ${lobby.players.length} / ${lobby.maxPlayers} Spieler`;
+    const filling = lobby.filling && lobby.players.length < lobby.maxPlayers ? ' · Öffentliche Suche läuft' : '';
+    const message = `${title} · ${lobby.players.length} / ${lobby.maxPlayers} Spieler${filling}`;
     if (status.textContent !== message) status.textContent = message;
     const playersBySlot = new Map(lobby.players.map(player => [player.slot, player]));
     const slots = Array.from({length: lobby.maxPlayers}, (_, slot) => {
@@ -336,7 +339,10 @@
     if (readyToggle.textContent !== readyLabel) readyToggle.textContent = readyLabel;
     const hostWaiting = lobby.viewerId === lobby.hostId && lobby.status === 'waiting';
     createInvite.hidden = !hostWaiting || lobby.visibility === 'public';
-    editRules.hidden = createInvite.hidden || rulesRevision !== null;
+    editRules.hidden = createInvite.hidden || lobby.filling || rulesRevision !== null;
+    fillFriend.hidden = !hostWaiting || lobby.visibility === 'public' || lobby.filling || rulesRevision !== null || lobby.players.length >= lobby.maxPlayers;
+    fillFriend.disabled = lobbyWritePending;
+    if (lobby.filling) fillStatus.hidden = true;
     startFriend.hidden = !hostWaiting || rulesRevision !== null;
     startFriend.disabled = lobbyWritePending || !canStartFriend(lobby);
   }
@@ -356,7 +362,7 @@
     authorityStop?.();
     finishRulesEdit();
     lobbyRules.hidden = lobbySlots.hidden = readyToggle.hidden = readyStatus.hidden = editRules.hidden = rulesStatus.hidden = true;
-    createInvite.hidden = copyInvite.hidden = inviteStatus.hidden = link.hidden = startFriend.hidden = startStatus.hidden = true;
+    createInvite.hidden = copyInvite.hidden = inviteStatus.hidden = link.hidden = startFriend.hidden = startStatus.hidden = fillFriend.hidden = fillStatus.hidden = true;
     pixelProfile.hidden = pixelProfileStatus.hidden = true;
     arenaProfile.hidden = arenaProfileStatus.hidden = true;
     shadowProfile.hidden = shadowProfileStatus.hidden = true;
@@ -535,7 +541,7 @@
   editRules.addEventListener('click', () => {
     if (!lobbyState || lobbyWritePending || rulesRevision !== null) return;
     const {game, settingsRevision, viewerId, hostId, status: phase} = lobbyState;
-    if (viewerId !== hostId || phase !== 'waiting' || lobbyState.visibility === 'public') return;
+    if (viewerId !== hostId || phase !== 'waiting' || lobbyState.visibility === 'public' || lobbyState.filling) return;
     applyRulesToForm(lobbyState);
     rulesRevision = settingsRevision;
     rulesStatus.hidden = true;
@@ -613,6 +619,30 @@
   }
   createFriend.addEventListener('click', () => enterLobby(false));
   searchPublic.addEventListener('click', () => enterLobby(true));
+
+  fillFriend.addEventListener('click', async () => {
+    if (!friendLobby || fillFriend.hidden || lobbyWritePending) return;
+    const member = friendLobby, current = generation;
+    lobbyWrite++;
+    lobbyWritePending = fillFriend.disabled = startFriend.disabled = true;
+    fillStatus.hidden = true;
+    try {
+      const lobby = await member.openSeats(lobbyState.settingsRevision);
+      if (current === generation) showFriendLobby(lobby);
+    } catch (error) {
+      if (current !== generation) return;
+      fillStatus.textContent = error.status === 409
+        ? 'Lobby-Stand geändert. Bitte erneut versuchen.'
+        : 'Öffentliche Suche konnte nicht gestartet werden.';
+      fillStatus.hidden = false;
+    } finally {
+      if (current === generation) {
+        lobbyWrite++;
+        lobbyWritePending = fillFriend.disabled = false;
+        startFriend.disabled = startFriend.hidden || !canStartFriend(lobbyState);
+      }
+    }
+  });
 
   createInvite.addEventListener('click', async () => {
     if (!friendLobby) return;
