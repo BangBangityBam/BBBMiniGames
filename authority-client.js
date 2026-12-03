@@ -44,27 +44,58 @@ function createForLobby({base,token,matchId},{trustedOrigins,fetcher,timeout}={}
  if(!Array.isArray(trustedOrigins)||trustedOrigins.length===0)throw Error('Authority trust policy required');
  return create({base,token,matchId,trustedOrigins,fetcher,timeout});
 }
-async function redeemForLobby({base='',ticket},{trustedOrigins,fetcher=globalThis.fetch,timeout=5000,retryKey}={}){
+function lobbyPath(id){
+ if(typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id))throw Error('Invalid lobby ID');
+ return '/lobbies/'+id;
+}
+async function requestLobby(base,path,token,{fetcher,timeout,method,retryKey}){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
+ try{
+  const headers={Authorization:'Bearer '+token};
+  if(retryKey)headers['X-Redemption-Key']=retryKey;
+  const response=await fetcher(base+path,{method,headers,signal:controller.signal,cache:'no-store',redirect:'error',credentials:'omit'});
+  if(!response.ok)throw Object.assign(Error('Authority HTTP '+response.status),{status:response.status});
+  return await response.json();
+ }finally{clearTimeout(timer);}
+}
+function createLobbyMember({base,lobbyId,token},{trustedOrigins,fetcher=globalThis.fetch,timeout=5000}={}){
+ if(!Array.isArray(trustedOrigins)||!trustedOrigins.length)throw Error('Authority trust policy required');
+ base=endpoint(base,trustedOrigins);
+ const path=lobbyPath(lobbyId);
+ if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))throw Error('Invalid credential');
+ return Object.freeze({
+  snapshot:()=>requestLobby(base,path,token,{fetcher,timeout,method:'GET'}),
+  async invite(page=globalThis.location?.href){
+   const link=new URL(page);
+   if(link.protocol!=='https:'||link.username||link.password||!base.startsWith('https:'))throw Error('Invitations require HTTPS');
+   const {ticket}=await requestLobby(base,path+'/invitations',token,{fetcher,timeout,method:'POST'});
+   if(typeof ticket!=='string'||!/^[a-f0-9]{64}$/.test(ticket))throw Error('Invalid ticket');
+   link.search='';
+   link.hash=new URLSearchParams({authority:base,lobby:lobbyId,ticket}).toString();
+   return link.href;
+  },
+ });
+}
+async function redeemForLobby({base='',lobbyId,ticket},{trustedOrigins,fetcher=globalThis.fetch,timeout=5000,retryKey}={}){
  if(!Array.isArray(trustedOrigins)||!trustedOrigins.length)throw Error('Authority trust policy required');
  base=endpoint(base,trustedOrigins);
  if(!(base||globalThis.location?.origin||'').startsWith('https://'))throw Error('Enrollment requires HTTPS');
  if(typeof ticket!=='string'||!/^[a-f0-9]{64}$/.test(ticket))throw Error('Invalid ticket');
  if(retryKey!==undefined&&(typeof retryKey!=='string'||!/^[a-f0-9]{64}$/.test(retryKey)))throw Error('Invalid redemption key');
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
- try{const r=await fetcher(base+'/redeem',{method:'POST',headers:{Authorization:'Bearer '+ticket,...(retryKey?{'X-Redemption-Key':retryKey}:{})},signal:controller.signal,cache:'no-store',redirect:'error',credentials:'omit'});
- if(!r.ok)throw Object.assign(Error('Authority HTTP '+r.status),{status:r.status});
- const {token}=await r.json();return createForLobby({base,token},{trustedOrigins,fetcher,timeout});
- }finally{clearTimeout(timer);}
+ const path=lobbyId===undefined?'/redeem':lobbyPath(lobbyId)+'/join';
+ const {token}=await requestLobby(base,path,ticket,{fetcher,timeout,method:'POST',retryKey});
+ if(lobbyId!==undefined)return createLobbyMember({base,lobbyId,token},{trustedOrigins,fetcher,timeout});
+ return createForLobby({base,token},{trustedOrigins,fetcher,timeout});
 }
 function redemptionKey(crypto=globalThis.crypto){if(!crypto?.getRandomValues)throw Error('Secure randomness unavailable');return Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');}
 // Retain one secret for the entire bounded enrollment attempt; never persist it.
 async function redeemWithRetry(invitation,{trustedOrigins,fetcher,timeout=5000,attempts=3,delay=500,crypto=globalThis.crypto}={}){
  if(!Number.isInteger(attempts)||attempts<1||attempts>5||!Number.isFinite(delay)||delay<0||delay>5000||!Number.isFinite(timeout)||timeout<1||timeout>10000)throw Error('Invalid retry policy');
- const {base='',ticket}=invitation;
+ const {base='',lobbyId,ticket}=invitation;
  const origins=Array.isArray(trustedOrigins)?[...trustedOrigins]:trustedOrigins;
  const retryKey=redemptionKey(crypto);
  for(let i=0;i<attempts;i++){
-  try{return await redeemForLobby({base,ticket},{trustedOrigins:origins,fetcher,timeout,retryKey});}
+  try{return await redeemForLobby({base,lobbyId,ticket},{trustedOrigins:origins,fetcher,timeout,retryKey});}
   catch(e){if(i===attempts-1||!(e instanceof TypeError||e.name==='AbortError'||e.name==='SyntaxError'||e.status>=500&&e.status<=599))throw e;}
   await new Promise(resolve=>setTimeout(resolve,delay));
  }
@@ -74,11 +105,16 @@ function consumeInvitation({location,history},{trustedOrigins}={}){
  const url=new URL(location.href), params=new URLSearchParams(url.hash.slice(1));
  if(!params.has('authority')&&!params.has('ticket'))return null;
  history.replaceState(null,'',url.pathname+url.search);
- if(url.protocol!=='https:'||url.search||params.size!==2||params.getAll('authority').length!==1||params.getAll('ticket').length!==1)throw Error('Invalid authority invitation');
+ const hasLobby=params.has('lobby');
+ if(url.protocol!=='https:'||url.search||params.size!==(hasLobby?3:2)||params.getAll('authority').length!==1||params.getAll('ticket').length!==1||params.getAll('lobby').length>1)throw Error('Invalid authority invitation');
  if(!Array.isArray(trustedOrigins)||!trustedOrigins.length)throw Error('Authority trust policy required');
  const base=endpoint(params.get('authority'),trustedOrigins),ticket=params.get('ticket');
  if(!base.startsWith('https://')||!/^[a-f0-9]{64}$/.test(ticket))throw Error('Invalid authority invitation');
- return Object.freeze({base,ticket});
+ if(!hasLobby)return Object.freeze({base,ticket});
+ const lobbyId=params.get('lobby');
+ lobbyPath(lobbyId);
+ return Object.freeze({base,lobbyId,ticket});
 }
-if(typeof module!=='undefined')module.exports={create,createForLobby,redeemForLobby,redemptionKey,redeemWithRetry,consumeInvitation};else globalThis.AuthorityClient={create,createForLobby,redeemForLobby,redemptionKey,redeemWithRetry,consumeInvitation};
+const api={create,createForLobby,createLobbyMember,redeemForLobby,redemptionKey,redeemWithRetry,consumeInvitation};
+if(typeof module!=='undefined')module.exports=api;else globalThis.AuthorityClient=api;
 })();

@@ -156,6 +156,23 @@
   const trustedOrigins = window.AuthorityConfig?.trustedOrigins || Object.freeze([]);
   const authority = window.AuthorityClient;
 
+  function watchFriendLobby(member, current) {
+    let timer;
+    async function poll() {
+      try {
+        const lobby = await member.snapshot();
+        if (current !== generation) return;
+        status.textContent = `Freundeslobby · ${lobby.players.length} / ${lobby.maxPlayers} Spieler`;
+      } catch {
+        if (current !== generation) return;
+        status.textContent = 'Verbindung zur Freundeslobby unterbrochen – Wiederverbindung …';
+      }
+      if (current === generation) timer = setTimeout(poll, 1500);
+    }
+    authorityStop = () => clearTimeout(timer);
+    poll();
+  }
+
   function connectAuthority(invite) {
     showLobby();
     close();
@@ -165,6 +182,10 @@
     const current = generation;
     authority.redeemWithRetry(invite, {trustedOrigins}).then(client => {
       if (current !== generation) return;
+      if (invite.lobbyId) {
+        watchFriendLobby(client, current);
+        return;
+      }
       authorityClient = client;
       status.textContent = 'Server-Verbindung wird aufgebaut …';
       authorityStop = client.watch({
