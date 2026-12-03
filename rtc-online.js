@@ -153,7 +153,9 @@
  async function signalling(token, role, receive, fail) {
    const raw = Uint8Array.from(token.match(/../g), x => parseInt(x,16));
    const key = await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
-   const topic = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),x=>x.toString(16).padStart(2,'0')).join('');
+   // ntfy allows at most 64 characters per topic. Base64url keeps the full digest.
+   const digest = await crypto.subtle.digest('SHA-256',raw);
+   const topic = b64(digest).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
    const url = 'https://ntfy.sh/mini-arcade-'+topic;
    let closed=false, cursor='all', seen=new Set();
    const abort=new AbortController();

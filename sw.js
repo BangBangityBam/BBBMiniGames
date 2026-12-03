@@ -15,10 +15,10 @@ const DIGESTS = {
   "./match-network.js": "d5b3fa7892b31b9015f821c345146ce131ca8ba60d7325b6ba9b5eff5a5e39a0",
   "./pixel-online.js": "2ba039e49548c38bb8c1015eb6648c0b6cb097aa86d8b8935b71a4504698626a",
   "./online.js": "7fb9086d057f0ac3c3c73cc01220b31fdbf3b06fc28d10a01f647e6b31238eff",
-  "./rtc-online.js": "c0161d0c6cb4dddf22a016c699c9f6125522ac822586dd36350f02203add39c1",
+  "./rtc-online.js": "dac96fc67453125fb25024032cd1bded6ec90430b573b0c204b1522facf2cec4",
   "./lobby.js": "1f143bb876405b98ed200eaa3db00213e7563b09aaf5ee65f4f6fbc47d1ef078",
 
-  "./index.html": "52ccf1757dde0186c68155a688b7a7d23f1d4c8d95ed1ebf1e9e5672314ae393",
+  "./index.html": "12fc90d142bd68a7de56ff9e5e4adb62b60470fc5f91177bb71b99876d4490bb",
   "./pixel-rush.html": "4d948fbbcfef59ee9a6b9ec554be53260068c9ada262c06fbf98ca620916b575",
   "./characters.html": "205d5260510480166ea00c3832f5979838b61f6859f49a1f6dee535c2abc646c",
   "./repair.html": "6b47eec476247943e9dd151a7d87225acc6815d6b82470fc1ae1eb15e91f3b9d",
