@@ -18,10 +18,11 @@ const DIGESTS = {
   "./rtc-online.js": "dac96fc67453125fb25024032cd1bded6ec90430b573b0c204b1522facf2cec4",
   "./lobby.js": "1f143bb876405b98ed200eaa3db00213e7563b09aaf5ee65f4f6fbc47d1ef078",
 
-  "./index.html": "2c0ae4629d6a11948b5f7a5cddab25a8a905df1805d18b5ae15fd727629fedaa",
+  "./index.html": "fcb94a279782d61cce17ed548bddebc7ece368dd117fec67cdccf8cbe738737e",
   "./pixel-rush.html": "d7767a6ff12645640ea5f36050bf1d88c3756182e2e1b95670f62590eecfe571",
   "./characters.html": "954bcd98ef83263ce55352328aba13749389ecbd974003a2623ff4eb791b2584",
   "./repair.html": "7ee8b7abe98dc0e07f446f453a06fa23eca2f33a7be0fe9c54d38c55a7c3ec84",
+  "./pixel-rush-menu.webp": "08f942bb4e15c5cc3030fc0eda5978484d832a747298586ddc271da984aebec1",
   "./manifest.json": "273040fbbe9d504e98cf75e7b57c49d14a72e26f763617ae62402cb1538d1c2f",
   "./icon-192.png": "e9a5d552266a64db0c75beddcbb83b1344394170ef84cd5257e9d7349493e4d4",
   "./icon-512.png": "80dbdba41e4aa91bee83986037ccebf83367533def6bdd0e34db63c6bb043957",
