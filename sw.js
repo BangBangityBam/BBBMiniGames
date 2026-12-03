@@ -16,9 +16,9 @@ const DIGESTS = {
   "./pixel-online.js": "2ba039e49548c38bb8c1015eb6648c0b6cb097aa86d8b8935b71a4504698626a",
   "./online.js": "7fb9086d057f0ac3c3c73cc01220b31fdbf3b06fc28d10a01f647e6b31238eff",
   "./rtc-online.js": "dac96fc67453125fb25024032cd1bded6ec90430b573b0c204b1522facf2cec4",
-  "./lobby.js": "dff0b05ee0a7919759187c526e47bed17cb817b3facfe86e6c0ba7535ce6d887",
+  "./lobby.js": "e32c7d1a8dd0e2b96c9e3aa22795407dd20acb4747a7f0a98510bbf787f49431",
 
-  "./index.html": "c823f350250dfa905dafbcd4abdccb3b30eaf41c92c585a8e6c7c11b51674259",
+  "./index.html": "6983219ef29b0c8b53377419748fca27a00e89d6002c6f9b06b43dd7adcf8c3f",
   "./pixel-rush.html": "d7767a6ff12645640ea5f36050bf1d88c3756182e2e1b95670f62590eecfe571",
   "./characters.html": "954bcd98ef83263ce55352328aba13749389ecbd974003a2623ff4eb791b2584",
   "./repair.html": "7ee8b7abe98dc0e07f446f453a06fa23eca2f33a7be0fe9c54d38c55a7c3ec84",

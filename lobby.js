@@ -34,8 +34,10 @@
   const status = panel.querySelector('[data-status]');
   const launcher = document.getElementById('openOnlineLobby');
   const join = panel.querySelector('[data-join]');
-  const inviteField = join.querySelector('input');
+  const joinForm = join.querySelector('form');
+  const inviteField = joinForm.querySelector('input');
   const peerSettings = panel.querySelector('[data-peer-settings]');
+  const peerOptions = panel.querySelector('[data-peer-options]');
   const movement = panel.querySelector('[data-controls]');
   const gameSelect = panel.querySelector('[data-game]');
   const settings = panel.querySelectorAll('[data-settings]');
@@ -162,6 +164,7 @@
   function open(room, host) {
     showLobby();
     close(); token = room; role = host ? 'host' : 'guest';
+    peerOptions.open = true;
     if (!new URL(location.href).searchParams.has('localLobby')) {
       const current= generation;
       const enrollmentQueue=[];
@@ -200,8 +203,9 @@
     link.hidden = movement.hidden = true;
     link.value = inviteField.value = '';
     join.hidden = false;
+    join.open = peerOptions.open = false;
     peerSettings.hidden = false;
-    status.textContent = 'Keine Lobby';
+    status.textContent = '';
   });
 
   const trustedOrigins = window.AuthorityConfig?.trustedOrigins || Object.freeze([]);
@@ -733,11 +737,12 @@
       join.hidden = false;
       peerSettings.hidden = false;
       status.textContent = 'Einladung konnte nicht eingelöst werden';
+      join.open = true;
       inviteField.focus();
     });
   }
 
-  join.addEventListener('submit', event => {
+  joinForm.addEventListener('submit', event => {
     event.preventDefault();
     const value = inviteField.value.trim();
     inviteField.value = '';
