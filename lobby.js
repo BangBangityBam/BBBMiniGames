@@ -340,11 +340,19 @@
     const hostWaiting = lobby.viewerId === lobby.hostId && lobby.status === 'waiting';
     createInvite.hidden = !hostWaiting || lobby.visibility === 'public';
     editRules.hidden = createInvite.hidden || lobby.filling || rulesRevision !== null;
-    fillFriend.hidden = !hostWaiting || lobby.visibility === 'public' || lobby.filling || rulesRevision !== null || lobby.players.length >= lobby.maxPlayers;
+    fillFriend.hidden = !hostWaiting || lobby.visibility === 'public' || rulesRevision !== null
+      || (!lobby.filling && lobby.players.length >= lobby.maxPlayers);
+    const fillLabel = lobby.filling ? 'Öffentliche Suche abbrechen' : 'Freie Plätze öffentlich auffüllen';
+    if (fillFriend.textContent !== fillLabel) fillFriend.textContent = fillLabel;
+    const startLabel = isEarlyStart(lobby) ? `Jetzt mit ${lobby.players.length} Spielern starten` : 'Spiel starten';
+    if (startFriend.textContent !== startLabel) startFriend.textContent = startLabel;
     fillFriend.disabled = lobbyWritePending;
-    if (lobby.filling) fillStatus.hidden = true;
     startFriend.hidden = !hostWaiting || rulesRevision !== null;
     startFriend.disabled = lobbyWritePending || !canStartFriend(lobby);
+  }
+
+  function isEarlyStart(lobby) {
+    return lobby.filling && lobby.players.length < lobby.maxPlayers;
   }
 
   function canStartFriend(lobby) {
@@ -445,7 +453,8 @@
     lobbyWritePending = startFriend.disabled = true;
     startStatus.hidden = true;
     try {
-      const lobby = await member.start(lobbyState.settingsRevision);
+      const expectedPlayers = isEarlyStart(lobbyState) ? lobbyState.players.length : undefined;
+      const lobby = await member.start(lobbyState.settingsRevision, expectedPlayers);
       if (current === generation) showOrAttachFriendLobby(member, lobby, current);
     } catch (error) {
       if (current !== generation) return;
@@ -623,17 +632,18 @@
   fillFriend.addEventListener('click', async () => {
     if (!friendLobby || fillFriend.hidden || lobbyWritePending) return;
     const member = friendLobby, current = generation;
+    const open = !lobbyState.filling;
     lobbyWrite++;
     lobbyWritePending = fillFriend.disabled = startFriend.disabled = true;
     fillStatus.hidden = true;
     try {
-      const lobby = await member.openSeats(lobbyState.settingsRevision);
+      const lobby = await member.setSeatSearch(lobbyState.settingsRevision, open);
       if (current === generation) showFriendLobby(lobby);
     } catch (error) {
       if (current !== generation) return;
       fillStatus.textContent = error.status === 409
         ? 'Lobby-Stand geändert. Bitte erneut versuchen.'
-        : 'Öffentliche Suche konnte nicht gestartet werden.';
+        : open ? 'Öffentliche Suche konnte nicht gestartet werden.' : 'Öffentliche Suche konnte nicht abgebrochen werden.';
       fillStatus.hidden = false;
     } finally {
       if (current === generation) {

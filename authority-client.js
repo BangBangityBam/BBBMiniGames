@@ -119,12 +119,12 @@ function createLobbyMember({base,lobbyId,token},{trustedOrigins,fetcher=globalTh
    const {lobby}=await requestLobby(base,path+'/preferences',token,{fetcher,timeout,method:'POST',body:{preferences,settingsRevision}});
    return lobby;
   },
-  async openSeats(settingsRevision){
-   const {lobby}=await requestLobby(base,path+'/fill',token,{fetcher,timeout,method:'POST',body:{settingsRevision}});
+  async setSeatSearch(settingsRevision,open){
+   const {lobby}=await requestLobby(base,path+'/fill',token,{fetcher,timeout,method:'POST',body:{settingsRevision,open}});
    return lobby;
   },
-  async start(settingsRevision){
-   const {lobby}=await requestLobby(base,path+'/start',token,{fetcher,timeout,method:'POST',body:{settingsRevision}});
+  async start(settingsRevision,expectedPlayers){
+   const {lobby}=await requestLobby(base,path+'/start',token,{fetcher,timeout,method:'POST',body:{settingsRevision,expectedPlayers}});
    return lobby;
   },
   match(matchId){
