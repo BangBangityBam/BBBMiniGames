@@ -84,14 +84,22 @@ async function requestLobby(base,path,token,{fetcher,timeout,method,retryKey,bod
   return await response.json();
  }finally{clearTimeout(timer);}
 }
-async function createFriendLobby({base,settings},{trustedOrigins,fetcher=globalThis.fetch,timeout=5000}={}){
+async function enterLobby({base,settings},{trustedOrigins,fetcher=globalThis.fetch,timeout=5000}={},publicSearch=false){
  if(!Array.isArray(trustedOrigins)||!trustedOrigins.length)throw Error('Authority trust policy required');
  base=endpoint(base,trustedOrigins);
  if(!base.startsWith('https://'))throw Error('Lobby creation requires HTTPS');
- const {token,lobby}=await requestLobby(base,'/lobbies',undefined,{fetcher,timeout,method:'POST',body:settings});
+ const options={fetcher,timeout,method:'POST',body:settings};
+ let result;
+ if(publicSearch){
+  options.retryKey=redemptionKey();
+  result=await retryRequest(()=>requestLobby(base,'/matchmaking',undefined,options),3,500);
+ }else result=await requestLobby(base,'/lobbies',undefined,options);
+ const {token,lobby}=result;
  const member=createLobbyMember({base,lobbyId:lobby.id,token},{trustedOrigins,fetcher,timeout});
  return {member,lobby};
 }
+const createFriendLobby=(settings,options)=>enterLobby(settings,options);
+const findPublicLobby=(settings,options)=>enterLobby(settings,options,true);
 function createLobbyMember({base,lobbyId,token},{trustedOrigins,fetcher=globalThis.fetch,timeout=5000}={}){
  if(!Array.isArray(trustedOrigins)||!trustedOrigins.length)throw Error('Authority trust policy required');
  base=endpoint(base,trustedOrigins);
@@ -148,8 +156,11 @@ async function redeemWithRetry(invitation,{trustedOrigins,fetcher,timeout=5000,a
  const {base='',lobbyId,ticket}=invitation;
  const origins=Array.isArray(trustedOrigins)?[...trustedOrigins]:trustedOrigins;
  const retryKey=redemptionKey(crypto);
+ return retryRequest(()=>redeemForLobby({base,lobbyId,ticket},{trustedOrigins:origins,fetcher,timeout,retryKey}),attempts,delay);
+}
+async function retryRequest(request,attempts,delay){
  for(let i=0;i<attempts;i++){
-  try{return await redeemForLobby({base,lobbyId,ticket},{trustedOrigins:origins,fetcher,timeout,retryKey});}
+  try{return await request();}
   catch(e){if(i===attempts-1||!(e instanceof TypeError||e.name==='AbortError'||e.name==='SyntaxError'||e.status>=500&&e.status<=599))throw e;}
   await new Promise(resolve=>setTimeout(resolve,delay));
  }
@@ -169,6 +180,6 @@ function consumeInvitation({location,history},{trustedOrigins}={}){
  lobbyPath(lobbyId);
  return Object.freeze({base,lobbyId,ticket});
 }
-const api={create,createForLobby,createFriendLobby,createLobbyMember,redeemForLobby,redemptionKey,redeemWithRetry,consumeInvitation};
+const api={create,createForLobby,createFriendLobby,findPublicLobby,createLobbyMember,redeemForLobby,redemptionKey,redeemWithRetry,consumeInvitation};
 if(typeof module!=='undefined')module.exports=api;else globalThis.AuthorityClient=api;
 })();

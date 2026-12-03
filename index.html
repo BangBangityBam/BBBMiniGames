@@ -1250,7 +1250,7 @@
         padding: .25rem .5rem;
         overflow-wrap: anywhere;
       }
-      #onlineLobby [data-editing-rules] :is([data-setup-only], [data-create], [data-create-friend], [data-start]) {
+      #onlineLobby [data-editing-rules] :is([data-setup-only], [data-create], [data-create-friend], [data-search-public], [data-start]) {
         display: none;
       }
       #onlineLobby :is(label, p, button) {
@@ -1450,6 +1450,7 @@
               <label data-setup-only>Eigene Gast-Trust-Fähigkeit <select data-guest-trust-skill disabled><option value="">Gastgeber-Vorgabe</option><option value="focus">Focus</option><option value="confusion">Confusion (VERSUS)</option></select></label>
             </div>
               <button type="button" data-create-friend>Freundeslobby erstellen</button>
+              <button type="button" data-search-public>Öffentliche Lobby suchen</button>
               <button type="button" data-create>Peer-to-Peer-Lobby erstellen</button>
               <button type="button" data-start disabled>Spiel starten</button>
               <button type="button" data-save-rules hidden>Regeln speichern</button>
@@ -1608,7 +1609,7 @@
     <script defer src="./shadow-view.js" integrity="sha256-rgQCXfWigIap5qiFyJrB8QFQ9WffXypty1bA+BUGH4c="></script>
     <script defer src="./arena-view.js" integrity="sha256-rxKBwX48BnO6aPj/oUs7Ng899QGmxKtuG4sf2/MWQiU="></script>
     <script defer src="./authority-config.js" integrity="sha256-ovgW4NyTbJBKCkUyXnQR1Zd6r0UjPVw8eHlOzp15qOA="></script>
-    <script defer src="./authority-client.js" integrity="sha256-vZBR8jpWRXf69PbJozU9gyV9C4MHTJWI3Ij/6nmuJbI="></script>
-    <script defer src="./lobby.js" integrity="sha256-5ZOTBnMNTYLecZtGFZsYu68YNoVrHGjcFlZLRX+rPdk="></script>
+    <script defer src="./authority-client.js" integrity="sha256-llbo3PG6LVEooHMIcySqROcNbu7qg84NCX4Fbt+VFyw="></script>
+    <script defer src="./lobby.js" integrity="sha256-6orM0IigyLoEQBsnAtrymHOM7HJzA9VZqFWKRPMwjSg="></script>
   </body>
 </html>
