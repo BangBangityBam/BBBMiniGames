@@ -15,14 +15,15 @@ function endpoint(base,trustedOrigins) {
  }
  return base;
 }
-function create({base='',token,fetcher=globalThis.fetch,timeout=5000,trustedOrigins}) {
+function create({base='',token,matchId,fetcher=globalThis.fetch,timeout=5000,trustedOrigins}) {
  base=endpoint(base,trustedOrigins);
  if(!/^[a-f0-9]{64}$/.test(token))throw Error('Invalid credential');
+ if(matchId!==undefined&&(typeof matchId!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(matchId)))throw Error('Invalid match ID');
  let id=null,seq=0,generation=0, lifecycle=Promise.resolve(), watching=false, stopWatch=null;
  function serialize(fn){const next=lifecycle.then(fn);lifecycle=next.catch(()=>{});return next;}
  async function request(path,connection,body){
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),timeout);
-  try{const headers={Authorization:'Bearer '+token};if(connection)headers['X-Connection-Id']=connection;if(body!==undefined)headers['Content-Type']='application/json';
+  try{const headers={Authorization:'Bearer '+token};if(matchId!==undefined)headers['X-Match-Id']=matchId;if(connection)headers['X-Connection-Id']=connection;if(body!==undefined)headers['Content-Type']='application/json';
    const r=await fetcher(base+path,{method:path==='/snapshot'?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body),signal:controller.signal,cache:'no-store',redirect:'error',credentials:'omit'});
    if(!r.ok)throw Error('Authority HTTP '+r.status);return await r.json();
   }finally{clearTimeout(timer);}
@@ -39,9 +40,9 @@ function create({base='',token,fetcher=globalThis.fetch,timeout=5000,trustedOrig
  return Object.freeze(api);
 }
 // Lobby callers supply deployment configuration separately from untrusted invitation data.
-function createForLobby({base,token},{trustedOrigins,fetcher,timeout}={}){
+function createForLobby({base,token,matchId},{trustedOrigins,fetcher,timeout}={}){
  if(!Array.isArray(trustedOrigins)||trustedOrigins.length===0)throw Error('Authority trust policy required');
- return create({base,token,trustedOrigins,fetcher,timeout});
+ return create({base,token,matchId,trustedOrigins,fetcher,timeout});
 }
 async function redeemForLobby({base='',ticket},{trustedOrigins,fetcher=globalThis.fetch,timeout=5000,retryKey}={}){
  if(!Array.isArray(trustedOrigins)||!trustedOrigins.length)throw Error('Authority trust policy required');
