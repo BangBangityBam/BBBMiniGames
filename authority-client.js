@@ -75,6 +75,10 @@ function createLobbyMember({base,lobbyId,token},{trustedOrigins,fetcher=globalTh
  if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))throw Error('Invalid credential');
  return Object.freeze({
   snapshot:()=>requestLobby(base,path,token,{fetcher,timeout,method:'GET'}),
+  async setReady(ready,settingsRevision){
+   const {lobby}=await requestLobby(base,path+'/ready',token,{fetcher,timeout,method:'POST',body:{ready,settingsRevision}});
+   return lobby;
+  },
   async invite(page=globalThis.location?.href){
    const link=new URL(page);
    if(link.protocol!=='https:'||link.username||link.password||!base.startsWith('https:'))throw Error('Invitations require HTTPS');

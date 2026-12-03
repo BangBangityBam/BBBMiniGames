@@ -8,6 +8,9 @@
   const copyInvite = panel.querySelector('[data-copy-invite]');
   const inviteStatus = panel.querySelector('[data-invite-status]');
   const lobbyRules = panel.querySelector('[data-lobby-rules]');
+  const lobbySlots = panel.querySelector('[data-lobby-slots]');
+  const readyToggle = panel.querySelector('[data-ready-toggle]');
+  const readyStatus = panel.querySelector('[data-ready-status]');
   const link = panel.querySelector('[data-link]');
   const status = panel.querySelector('[data-status]');
   const launcher = document.getElementById('openOnlineLobby');
@@ -28,6 +31,7 @@
   }
   launcher.addEventListener('click', showLobby);
   let authorityStop, authorityClient, friendLobby, rtc, enrollment, resumeTransport, generation=0, match, frame;
+  let lobbyState, readyPending = false, readyRequest = 0;
   const start=panel.querySelector('[data-start]'), mode=panel.querySelector('[data-mode]'), view=panel.querySelector('[data-view]');
   function stopMatch(){movement.hidden=true;controls(false);clearInterval(frame);frame=null;match?.dispose();match=null;if(start)start.disabled=true;if(view)view.textContent='';}
   function setupMatch(){if(match||!start||!window.ArcadeMatch)return;
@@ -92,8 +96,12 @@
   function close() {
     authorityStop?.(); authorityStop=null; authorityClient=null; stopMatch(); resumeTransport?.close(); resumeTransport=null; enrollment?.close(); enrollment=null; generation++; rtc?.close(); rtc=null;
     friendLobby = null;
+    lobbyState = null;
+    readyPending = readyToggle.disabled = false;
     createFriend.disabled = createInvite.disabled = false;
     lobbyRules.hidden = createInvite.hidden = copyInvite.hidden = inviteStatus.hidden = link.hidden = true;
+    lobbySlots.hidden = readyToggle.hidden = readyStatus.hidden = true;
+    lobbySlots.replaceChildren();
     link.value = '';
     clearInterval(timer); timer=null;
     if (channel) { send({type:'leave'}); channel.close(); channel = null; }
@@ -196,6 +204,7 @@
   }
 
   function showFriendLobby(lobby) {
+    lobbyState = lobby;
     const labels = {normal: 'Classic', reverse: 'Umkehrmodus', time30: '30 s',
       time60: '60 s', time120: '120 s', rotation: 'Random Rotation'};
     const ruleLabels = {size: 'Arenagrösse', bots: 'Bots', speed: 'Tempo', warning: 'Vorwarnung',
@@ -217,6 +226,30 @@
     lobbyRules.hidden = false;
     const message = `Freundeslobby · ${lobby.players.length} / ${lobby.maxPlayers} Spieler`;
     if (status.textContent !== message) status.textContent = message;
+    const playersBySlot = new Map(lobby.players.map(player => [player.slot, player]));
+    const slots = Array.from({length: lobby.maxPlayers}, (_, slot) => {
+      const player = playersBySlot.get(slot);
+      let label = 'Frei';
+      if (player) {
+        label = player.id === lobby.hostId ? 'Host' : 'Belegt';
+        if (player.id === lobby.viewerId) label += ' (du)';
+        label += player.ready ? ' · Bereit' : ' · Nicht bereit';
+      }
+      return `Platz ${slot + 1} · ${label}`;
+    });
+    const displayed = [...lobbySlots.children];
+    if (slots.length !== displayed.length || slots.some((label, i) => label !== displayed[i].textContent)) {
+      lobbySlots.replaceChildren(...slots.map(label => {
+        const item = document.createElement('li');
+        item.textContent = label;
+        return item;
+      }));
+    }
+    lobbySlots.hidden = false;
+    const own = lobby.players.find(player => player.id === lobby.viewerId);
+    readyToggle.hidden = !own || lobby.status !== 'waiting';
+    const readyLabel = own?.ready ? 'Nicht mehr bereit' : 'Bereit melden';
+    if (readyToggle.textContent !== readyLabel) readyToggle.textContent = readyLabel;
     createInvite.hidden = lobby.viewerId !== lobby.hostId || lobby.status !== 'waiting';
   }
 
@@ -224,13 +257,16 @@
     friendLobby = member;
     let timer;
     async function poll() {
+      const request = readyRequest;
       try {
         const lobby = await member.snapshot();
         if (current !== generation) return;
-        showFriendLobby(lobby);
+        if (request === readyRequest && !readyPending) showFriendLobby(lobby);
       } catch {
         if (current !== generation) return;
-        status.textContent = 'Verbindung zur Freundeslobby unterbrochen – Wiederverbindung …';
+        if (request === readyRequest && !readyPending) {
+          status.textContent = 'Verbindung zur Freundeslobby unterbrochen – Wiederverbindung …';
+        }
       }
       if (current === generation) timer = setTimeout(poll, 1500);
     }
@@ -240,6 +276,31 @@
       timer = setTimeout(poll, 1500);
     } else poll();
   }
+
+  readyToggle.addEventListener('click', async () => {
+    if (!friendLobby || !lobbyState || readyPending || lobbyState.status !== 'waiting') return;
+    const own = lobbyState.players.find(player => player.id === lobbyState.viewerId);
+    if (!own) return;
+    const current = generation;
+    readyRequest++;
+    readyPending = readyToggle.disabled = true;
+    readyStatus.hidden = true;
+    try {
+      const lobby = await friendLobby.setReady(!own.ready, lobbyState.settingsRevision);
+      if (current === generation) showFriendLobby(lobby);
+    } catch (error) {
+      if (current !== generation) return;
+      readyStatus.textContent = error.status === 409
+        ? 'Lobby-Stand geändert. Bitte erneut versuchen.'
+        : 'Ready-Status konnte nicht bestätigt werden';
+      readyStatus.hidden = false;
+    } finally {
+      if (current === generation) {
+        readyRequest++;
+        readyPending = readyToggle.disabled = false;
+      }
+    }
+  });
 
   createFriend.addEventListener('click', async () => {
     const settings = selectedFriendSettings();

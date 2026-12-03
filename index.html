@@ -1233,6 +1233,23 @@
       #onlineLobby .lobby-fields {
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
       }
+      #onlineLobby [data-lobby-slots] {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+        gap: .35rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      #onlineLobby [data-lobby-slots][hidden] {
+        display: none;
+      }
+      #onlineLobby [data-lobby-slots] li {
+        border: 1px solid currentColor;
+        border-radius: .35rem;
+        padding: .25rem .5rem;
+        overflow-wrap: anywhere;
+      }
       #onlineLobby :is(label, p, button) {
         overflow-wrap: anywhere;
       }
@@ -1434,6 +1451,9 @@
               <button type="button" data-start disabled>Spiel starten</button>
             </section>
             <p data-lobby-rules hidden></p>
+            <ol data-lobby-slots role="list" aria-label="Spielerplätze" hidden></ol>
+            <button type="button" data-ready-toggle hidden>Bereit melden</button>
+            <p data-ready-status role="status" hidden></p>
             <button type="button" data-create-invite hidden>Einladungslink erstellen</button>
             <input data-link aria-label="Einladungslink" readonly hidden>
             <button type="button" data-copy-invite hidden>Link kopieren</button>
@@ -1545,7 +1565,7 @@
     <script defer src="./shadow-view.js" integrity="sha256-v4G042ZqxrIQAcDFcHRW2La2qEcHqsfKXtmp5rE1RHk="></script>
     <script defer src="./arena-view.js" integrity="sha256-2tTjp0LQX6gnNJDbhlUqAC8D5HRrmbWhG8tRuwmo8MI="></script>
     <script defer src="./authority-config.js" integrity="sha256-ovgW4NyTbJBKCkUyXnQR1Zd6r0UjPVw8eHlOzp15qOA="></script>
-    <script defer src="./authority-client.js" integrity="sha256-9FAOjW50KzE2lo0c4q8jQhFwFVafJGCCpbpfZ8h4rn4="></script>
-    <script defer src="./lobby.js" integrity="sha256-nlF8bsw7jgmcg/yxDpCr2TkaEjEL5p8b38Shn7kaKr8="></script>
+    <script defer src="./authority-client.js" integrity="sha256-PxD1OPs1jzvdm4FNiBESDgq/907+pz32KBtXLQ07OKU="></script>
+    <script defer src="./lobby.js" integrity="sha256-9j9YXVwgzMrpN6f+1P3B8yQ26r+KfMHUmUxISgFgPK4="></script>
   </body>
 </html>
