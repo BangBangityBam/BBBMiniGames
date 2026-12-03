@@ -670,7 +670,7 @@ function select(m) {
   $('title').textContent = names[m];
   $('gameName').textContent = names[m];
   $('gameIcon').innerHTML = document
-    .querySelector('[data-mode="' + m + '"]')
+    .querySelector('#menuCards button[data-mode="' + m + '"]')
     .querySelector('svg').outerHTML;
   $('desc').textContent = tr(descriptions[m]);
   $('score').textContent = '';
@@ -680,7 +680,7 @@ function select(m) {
   $('gameName').focus({ preventScroll: true });
 }
 document
-  .querySelectorAll('[data-mode]')
+  .querySelectorAll('#menuCards button[data-mode]')
   .forEach((b) => (b.onclick = () => select(+b.dataset.mode)));
 $('back').onclick = () => {
   if (paused && $('game').dataset.screen === 'panel') {
@@ -693,7 +693,7 @@ $('back').onclick = () => {
     $('menu').hidden = false;
     $('title').textContent = 'Mini Arcade';
     window.scrollTo(0, 0);
-    document.querySelector('[data-mode="' + mode + '"]')?.focus({ preventScroll: true });
+    document.querySelector('#menuCards button[data-mode="' + mode + '"]')?.focus({ preventScroll: true });
     scheduleDailyCheck();
   } else {
     if (!confirmRoundAction('Runde pausieren und zum Spielmenü zurückkehren?')) return;
@@ -2135,7 +2135,7 @@ function paintHazards(collection = hazards, viewer = 0) {
 }
 
 // Shared offline updates and version display
-const releaseVersion = '2.3.41';
+const releaseVersion = '2.3.42';
 const currentWorker = './sw.js?v=' + releaseVersion;
 const updateButton = $('arcadeUpdate');
 const menuOptions = $('menuOptions');
