@@ -1,0 +1,159 @@
+(() => {
+  'use strict';
+  // Local transport only: same-origin browser contexts in the same storage partition.
+  const panel = document.getElementById('onlineLobby');
+  if (!panel) return;
+  const create = panel.querySelector('[data-create]');
+  const link = panel.querySelector('[data-link]');
+  const status = panel.querySelector('[data-status]');
+  let authorityStop, authorityClient, rtc, enrollment, resumeTransport, generation=0, match, frame;
+  const start=panel.querySelector('[data-start]'), mode=panel.querySelector('[data-mode]'), view=panel.querySelector('[data-view]');
+  function stopMatch(){controls(false);clearInterval(frame);frame=null;match?.dispose();match=null;if(start)start.disabled=true;if(view)view.textContent='';}
+  function setupMatch(){if(match||!start||!window.ArcadeMatch)return;
+    match=ArcadeMatch.create({host:role==='host',send:raw=>{if(channel)send({type:'match',raw});else rtc.send(raw);},onUnlock:()=>{if(guestColor)guestColor.disabled=false;if(guestPalette)guestPalette.disabled=false;if(guestSkill)guestSkill.disabled=false;if(guestShadow)guestShadow.disabled=false;if(guestTrust)guestTrust.disabled=false;},onStartTimeout:()=>{if(state==='paired'){start.disabled=false;status.textContent='Start fehlgeschlagen – erneut versuchen';}},onLock:()=>{if(guestColor)guestColor.disabled=true;if(guestPalette)guestPalette.disabled=true;if(guestSkill)guestSkill.disabled=true;if(guestShadow)guestShadow.disabled=true;if(guestTrust)guestTrust.disabled=true;},onStart:()=>{let last=performance.now();frame=setInterval(()=>{const now=performance.now();match?.tick((now-last)/1000);last=now;},50);},onSnapshot:s=>{
+      if(guestColor)guestColor.disabled=true;if(guestPalette)guestPalette.disabled=true;if(guestSkill)guestSkill.disabled=true;if(guestShadow)guestShadow.disabled=true;if(guestTrust)guestTrust.disabled=true;
+      arena=s.game==="arena"||s.game==="shadow"||s.game==="trust";
+      controls(!s.ended && !(s.count>0) && !(s.rotationLeft>0) && !!(arena?s.players:s.boards)?.[role==='host'?0:1]?.alive);
+      const own=s.boards?.[role==='host'?0:1];if(skillButton){skillButton.hidden=!own?.skill||own.skill==='none';skillButton.disabled=!playable||!own||own.armed||own.cooldown>0;skillButton.textContent=(own?.skill==='shield'?'Shield':'Freeze')+(own?.armed?' ✓':own?.cooldown>0?' '+Math.ceil(own.cooldown)+' s':'');}
+      if(s.game==="arena"){const i=role=== "host"?0:1,a=s.abilities[i],cd=Math.max(0,a.readyAt-s.clock);if(skillButton){skillButton.hidden=a.skill==="none";skillButton.disabled=!playable||cd>0;skillButton.textContent=a.skill+(cd?" "+Math.ceil(cd)+" s":"");}if(pullButton){pullButton.hidden=s.type!=="coop";pullButton.disabled=!playable||s.pullReady[i]>s.clock;}}
+      if(s.game==="shadow"){const p=s.players[role=== "host"?0:1],cd=Math.max(0,p.readyAt-s.clock);if(skillButton){skillButton.hidden=p.skill==="none";skillButton.disabled=!playable||cd>0;skillButton.textContent=p.skill+(cd>1e6?" ✓":cd?" "+Math.ceil(cd)+" s":"");}if(pullButton)pullButton.hidden=true;}
+      if(s.game==="trust"){const i=role==="host"?0:1,p=s.players[i],cd=Math.max(0,p.readyAt-s.clock);if(skillButton){skillButton.hidden=false;skillButton.disabled=!playable||p.used||cd>0||(p.skill==="focus"&&!s.boards[i].length);skillButton.textContent=p.skill+(p.used?" ✓":cd?" "+Math.ceil(cd)+" s":"");}if(pullButton)pullButton.hidden=true;}
+      if(s.ended){clearInterval(frame);frame=null;if(state==='detached'){create.disabled=false;link.hidden=true;status.textContent='Partie beendet – Mitspieler getrennt';}}
+      const svg=(s.game==="trust"?window.TrustView:s.game==="shadow"?window.ShadowView:arena?window.ArenaView:window.PixelView)?.render(s);
+      if(svg && view.ownerDocument){view.replaceChildren(svg);}else view.textContent=(s.game==="trust"?window.TrustView:s.game==="shadow"?window.ShadowView:arena?window.ArenaView:window.PixelView)?.summary(s)||'';
+    }});start.disabled=role!=='host';
+  }
+  const guestColor=panel.querySelector("[data-guest-color]");
+  guestColor?.addEventListener("change",()=>{if(role==='guest'&&state==='paired')match?.colorPreference(guestColor.value);});
+  const guestPalette=panel.querySelector("[data-guest-vision]");
+  guestPalette?.addEventListener("change",()=>{if(role==='guest'&&state==='paired')match?.preference(guestPalette.value);});
+  const guestTrust=panel.querySelector("[data-guest-trust-skill]");
+  guestTrust?.addEventListener("change",()=>{if(role==="guest"&&state==="paired")match?.trustPreference(guestTrust.value);});
+  const guestShadow=panel.querySelector('[data-guest-shadow-skill]');
+  guestShadow?.addEventListener('change',()=>{if(role==='guest'&&state==='paired')match?.shadowPreference(guestShadow.value);});
+  const guestSkill=panel.querySelector('[data-guest-arena-skill]');
+  guestSkill?.addEventListener('change',()=>{if(role==='guest'&&state==='paired')match?.arenaPreference(guestSkill.value);});
+  const skillButton=panel.querySelector('[data-skill]');
+  let playable=false, arena=false, held=new Set(), movementTimer=null;
+  const pullButton=panel.querySelector("[data-pull]");
+  function input(kind,fields={}){if(authorityClient){authorityClient.input({kind,...fields}).catch(()=>controls(false));return;}if(kind==='direction')match?.direction(fields.x,fields.y);else if(kind==='move')match?.move(fields.direction);else if(kind==='skill')match?.skill();else if(kind==='pull')match?.pull();}
+  function direction(){if(!arena||!playable)return;input("direction",{x:Number(held.has("right"))-Number(held.has("left")),y:Number(held.has("down"))-Number(held.has("up"))});}
+  function hold(k,on){if(!arena||!playable)return;if(on)held.add(k);else held.delete(k);direction();if(held.size&&!movementTimer)movementTimer=setInterval(direction,80);if(!held.size){clearInterval(movementTimer);movementTimer=null;}}
+  pullButton?.addEventListener("click",()=>{if(playable&&!pullButton.disabled)input("pull");});
+  function controls(enabled){playable=enabled;if(!enabled){held.clear();clearInterval(movementTimer);movementTimer=null;}for(const k of ["up","down"]){const b=panel.querySelector(`[data-${k}]`);if(b){b.hidden=!arena;b.disabled=!enabled;}}if(pullButton&&!enabled)pullButton.disabled=true;if(skillButton&&!enabled)skillButton.disabled=true;for(const d of [-1,1]){const b=panel.querySelector(d===-1?'[data-left]':'[data-right]');if(b)b.disabled=!enabled;}}
+  function move(d){if(!arena&&playable&&(authorityClient||state==='paired'||state==='detached'))input('move',{direction:d});}
+  controls(false);
+  skillButton?.addEventListener('click',()=>{if(playable&&!skillButton.disabled&&(authorityClient||state==='paired'||state==='detached'))input('skill');});
+  function arenaNumber(key,min,max,fallback){const n=Number(panel.querySelector(`[data-arena-${key}]`)?.value);return Number.isInteger(n)&&n>=min&&n<=max?n:fallback;}
+  if(start){start.addEventListener('click',()=>{if(!match||start.disabled||role!=='host'||state!=='paired')return;if(panel.querySelector("[data-game]")?.value==="trust"){const type=panel.querySelector("[data-trust-type]").value;start.disabled=true;match.requestStart({game:"trust",type,variant:panel.querySelector("[data-trust-variant]").value,difficulty:Number(panel.querySelector("[data-trust-difficulty]").value),custom:!!panel.querySelector("[data-trust-custom]")?.checked,speed:panel.querySelector("[data-trust-custom]")?.checked?Math.max(80,Math.min(200,Number(panel.querySelector("[data-trust-speed]")?.value)||130)):130,frequency:panel.querySelector("[data-trust-frequency]")?.value||"Mittel",fake:panel.querySelector("[data-trust-fake]")?.checked??true,reverse:panel.querySelector("[data-trust-reverse]")?.checked??true,swap:panel.querySelector("[data-trust-swap]")?.checked??true,illusion:panel.querySelector("[data-trust-illusion]")?.checked??true,skills:[0,1].map(i=>type==="coop"?"focus":panel.querySelector(`[data-trust-skill${i}]`).value)});return;}if(panel.querySelector("[data-game]")?.value==="shadow"){start.disabled=true;match.requestStart({game:"shadow",type:panel.querySelector("[data-shadow-type]").value,variant:panel.querySelector("[data-shadow-variant]").value,difficulty:Number(panel.querySelector("[data-shadow-difficulty]").value),custom:!!panel.querySelector("[data-shadow-custom]")?.checked,delay:panel.querySelector("[data-shadow-custom]")?.checked?Number(panel.querySelector("[data-shadow-delay]").value):10,shadowCount:panel.querySelector("[data-shadow-custom]")?.checked?Number(panel.querySelector("[data-shadow-count]").value):3,obstacles:!!panel.querySelector("[data-shadow-obstacles]")?.checked,laser:!!panel.querySelector("[data-shadow-laser]")?.checked,zones:!!panel.querySelector("[data-shadow-zones]")?.checked,skills:[0,1].map(i=>panel.querySelector(`[data-shadow-skill${i}]`).value)});return;}if(panel.querySelector("[data-game]")?.value==="arena"){const type=panel.querySelector("[data-arena-type]").value,variant=panel.querySelector("[data-arena-variant]").value;const skills=[0,1].map(i=>panel.querySelector(`[data-arena-skill${i}]`)?.value||["safeZone","jump"][i]);if(variant==="Endless"&&skills.includes("swapEnemy")){status.textContent="Swap ist in Endless nicht verfügbar";return;}start.disabled=true;match.requestStart({type,variant,difficulty:Number(panel.querySelector("[data-arena-difficulty]")?.value||0),...(panel.querySelector("[data-arena-custom]")?.checked?{size:arenaNumber("size",6,24,12),bots:arenaNumber("bots",1,30,7),speed:arenaNumber("speed",80,200,130),warning:panel.querySelector("[data-arena-warning]")?.checked??true}:{}),skills});return;}start.disabled=true;const difficulty=panel.querySelector("[data-difficulty]")?.value||"0";const skills=[0,1].map(i=>panel.querySelector(`[data-skill${i}]`)?.value||"none");match.requestStart((mode.value.includes(":")?mode.value+":"+difficulty:mode.value+":normal:"+difficulty)+":"+skills.join(":")+":"+[0,1].map(i=>panel.querySelector(`[data-vision${i}]`)?.value||"0").join(":"),panel.querySelector("[data-host-color]")?.value);});
+    for(const d of [-1,1])panel.querySelector(d===-1?'[data-left]':'[data-right]').addEventListener('click',()=>move(d));
+    for(const k of ['left','right','up','down']){const b=panel.querySelector(`[data-${k}]`);if(!b?.setPointerCapture)continue;b.addEventListener('pointerdown',e=>{if(arena){e.preventDefault();b.setPointerCapture?.(e.pointerId);hold(k,true);}});for(const event of ['pointerup','pointercancel','lostpointercapture'])b?.addEventListener(event,()=>hold(k,false));}
+    const keyDir=k=>({a:'left',d:'right',w:'up',s:'down',arrowleft:'left',arrowright:'right',arrowup:'up',arrowdown:'down'})[k.toLowerCase()];
+    document.addEventListener?.('keyup',e=>{const k=keyDir(e.key);if(k)hold(k,false);});
+    window.addEventListener('blur',()=>{held.clear();direction();clearInterval(movementTimer);movementTimer=null;});
+    document.addEventListener?.('keydown',e=>{if(!playable||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target?.isContentEditable||['INPUT','TEXTAREA','SELECT','BUTTON'].includes(e.target?.tagName))return;if(arena){const k=keyDir(e.key);if(k){e.preventDefault();hold(k,true);}return;}const k=e.key.toLowerCase();const d=['arrowleft','a'].includes(k)?-1:['arrowright','d'].includes(k)?1:0;if(d){e.preventDefault();move(d);}});}
+
+  let channel, token, role, guest, hostId, state, timer;
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,'0')).join('');
+  function render(value) {
+    state = value;
+    if(guestColor&&(!match||value!=='paired'))guestColor.disabled=role!=='guest'||value!=='paired';
+    if(guestPalette&&(!match||value!=='paired'))guestPalette.disabled=role!=='guest'||value!=='paired';
+    if(guestTrust&&(!match||value!=="paired"))guestTrust.disabled=role!=="guest"||value!=="paired";
+    if(guestShadow&&(!match||value!=='paired'))guestShadow.disabled=role!=='guest'||value!=='paired';
+    if(guestSkill&&(!match||value!=='paired'))guestSkill.disabled=role!=='guest'||value!=='paired';
+    if(value==='paired')setupMatch();else stopMatch();
+    status.textContent = value === 'paired' ? 'Lobby: 2/2 Spieler' : value === 'waiting' ? 'Lobby: 1/2 Spieler' : value === 'full' ? 'Lobby voll' : 'Verbinde …';
+  }
+  function detachHost(){if(role!=='host'||!match?.isActive())return false;match.disconnect();state='detached';status.textContent='Mitspieler getrennt – Partie läuft weiter';create.disabled=true;return true;}
+  function send(message) { channel?.postMessage({...message, from:id}); }
+  function close() {
+    authorityStop?.(); authorityStop=null; authorityClient=null; stopMatch(); resumeTransport?.close(); resumeTransport=null; enrollment?.close(); enrollment=null; generation++; rtc?.close(); rtc=null;
+    clearInterval(timer); timer=null;
+    if (channel) { send({type:'leave'}); channel.close(); channel = null; }
+    guest = null; hostId = null;
+  }
+  async function beginResume(host){
+    const current=generation;
+    try{
+      const transport=await ArcadeRTC.resumeSignal({host,key:enrollment.key,room:token,onAccepted:attempt=>{
+        if(current!==generation)return;
+        resumeTransport?.close();resumeTransport=null;
+        let paired=false, attached=false;const incoming=[];
+        ArcadeRTC.connect({token,host,attempt,onState:(value,error)=>{
+          if(current!==generation)return;
+          if(value==='paired'){paired=true;attach();}
+          if(value==='closed'){generation++;rtc=null;match?.disconnect();state='detached';if(!host)controls(false);status.textContent='Verbindung getrennt';if(match?.isActive()&&enrollment?.key)beginResume(host);}
+          if(value==='error')status.textContent=error||'Wiederverbindung fehlgeschlagen';
+        },onMessage:raw=>{if(current===generation){if(attached)match?.receive(raw);else incoming.push(raw);}}}).then(c=>{if(current!==generation){c.close();return;}rtc=c;attach();}).catch(e=>{if(current===generation)status.textContent=String(e);});
+        function attach(){if(attached||!paired||!rtc||current!==generation)return;attached=true;state='paired';status.textContent='Lobby: 2/2 Spieler';match?.reconnect();for(const raw of incoming.splice(0))match?.receive(raw);}
+      },onError:e=>{if(current===generation)status.textContent=String(e);}});
+      if(current!==generation)transport.close();else resumeTransport=transport;
+    }catch(e){if(current===generation)status.textContent=String(e);}
+  }
+  function open(room, host) {
+    close(); token = room; role = host ? 'host' : 'guest';
+    if (!new URL(location.href).searchParams.has('localLobby')) {
+      const current= generation;
+      const enrollmentQueue=[];
+      enrollment=ArcadeRTC.resumeEnrollment?.({host,room:token,send:raw=>{if(rtc)rtc.send(raw);else enrollmentQueue.push(raw);}});
+      create.disabled=true; render(host?'waiting':'connecting');
+      if(host){link.value=ArcadeOnline.invitation(location.href,token);link.hidden=false;}
+      ArcadeRTC.connect({token,host,onState:(value,error)=>{if(current!==generation)return; if(value==='paired'){render('paired');if(rtc)enrollment?.start();} else {if(value==='closed'&&match?.isActive()&&enrollment?.key){if(host)detachHost();else{match.disconnect();controls(false);state='detached';status.textContent='Verbindung getrennt – Wiederverbindung …';}generation++;rtc=null;beginResume(host);return;}if(value==='closed'&&detachHost()){generation++;rtc=null;return;}if(value==='error'&&match?.isActive()){status.textContent=error||'Verbindungsfehler';return;}render('connecting');status.textContent=error||'Verbindung getrennt';if(value==='closed'){generation++;rtc=null;create.disabled=false;link.hidden=true;}}},onMessage:raw=>{if(current!==generation)return;let m;try{m=JSON.parse(raw);}catch{}if(typeof m?.type==='string'&&m.type.startsWith('resume-enroll-')){enrollment?.receive(raw).catch(()=>{});return;}match?.receive(raw);}}).then(c=>{if(current===generation){rtc=c;for(const raw of enrollmentQueue.splice(0))rtc.send(raw);if(state==='paired')enrollment?.start();}else c.close();}).catch(e=>{if(current===generation)status.textContent=String(e);});
+      return;
+    }
+    channel = new BroadcastChannel('mini-arcade-lobby-v1:' + token);
+    create.disabled = true;
+    render(host ? 'waiting' : 'connecting');
+    if (host) { link.value = ArcadeOnline.invitation(location.href, token); link.hidden = false; }
+    const current=generation;
+    channel.onmessage = ({data:m}) => {
+      if(current!==generation)return;
+      if (!m || typeof m.from !== 'string' || m.from === id) return;
+      if(m.type==='match'){if(state==='paired'&&(role==='guest'?m.from===hostId:m.from===guest))match?.receive(m.raw);return;}
+      if (role === 'host') {
+        if (m.type === 'join') {
+          if(state==='detached'){send({type:'state',to:m.from,value:'full'});return;}
+          if (!guest || guest === m.from) { guest = m.from; render('paired'); send({type:'state',to:guest,value:'paired'}); }
+          else send({type:'state',to:m.from,value:'full'});
+        } else if (m.type === 'leave' && m.from === guest) { guest = null; if(!detachHost())render('waiting'); }
+      } else if (m.type === 'state' && m.to === id && ['paired','full'].includes(m.value)) {
+        if(hostId && m.from!==hostId)return; hostId=m.from; render(m.value); clearInterval(timer); timer=null;
+      } else if (m.type === 'leave' && m.from===hostId && state === 'paired') { render('connecting'); }
+    };
+    if (!host) { send({type:'join'}); timer = setInterval(() => send({type:'join'}), 500); }
+  }
+  create.addEventListener('click', () => open(ArcadeOnline.parse(ArcadeOnline.invitation(location.href)), true));
+  window.addEventListener('pagehide', close);
+  // Deployment-owned allowlist; no public authority has been selected yet.
+  const trustedOrigins = window.AuthorityConfig?.trustedOrigins || Object.freeze([]);
+  if (window.AuthorityClient) {
+    try {
+      const invite = window.AuthorityClient.consumeInvitation({location,history:window.history},{trustedOrigins});
+      if (invite) {
+        create.disabled=true;
+        status.textContent='Einladung wird geprüft …';
+        const current=generation;
+        window.AuthorityClient.redeemWithRetry(invite,{trustedOrigins}).then(client=>{
+          if(current!==generation)return;
+          authorityClient=client;
+          status.textContent='Server-Verbindung wird aufgebaut …';
+          authorityStop=client.watch({onSnapshot:s=>{
+            if(current!==generation)return;
+            status.textContent=s.ended?'Server-Partie beendet':'Server-Partie verbunden';
+            arena=['arena','shadow','trust'].includes(s.game);
+            const i=s.viewer, own=(arena?s.players:s.boards)?.[i];
+            controls([0,1].includes(i)&&!!own?.alive&&!s.ended&&!(s.count>0)&&!(s.rotationLeft>0));
+            if(skillButton){const a=s.game==='arena'?s.abilities?.[i]:own;skillButton.hidden=!a?.skill||a.skill==='none';skillButton.disabled=!playable||!!a?.armed||!!a?.used||(a?.cooldown||0)>0||(a?.readyAt||0)>(s.clock||0);skillButton.textContent=a?.skill||'';}
+            if(pullButton){pullButton.hidden=s.game!=='arena'||s.type!=='coop';pullButton.disabled=!playable||pullButton.hidden||s.pullReady?.[i]>s.clock;}
+            const renderer=s.game==='trust'?window.TrustView:s.game==='shadow'?window.ShadowView:s.game==='arena'?window.ArenaView:window.PixelView;
+            if(view){const svg=renderer?.render(s);if(svg&&view.ownerDocument)view.replaceChildren(svg);else view.textContent=renderer?.summary(s)||'';}
+          },onError:()=>{if(current===generation){controls(false);status.textContent='Server-Verbindung unterbrochen – Wiederverbindung …';}}});
+        }).catch(()=>{if(current===generation){status.textContent='Einladung konnte nicht eingelöst werden';create.disabled=false;}});
+        return;
+      }
+    } catch {status.textContent='Server-Einladung ungültig oder nicht freigegeben';return;}
+  }
+  const invited = ArcadeOnline.parse(location.href);
+  if (invited) open(invited, false);
+})();

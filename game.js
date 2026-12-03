@@ -746,7 +746,7 @@ document.addEventListener('keydown', (e) => {
     else if (!e.repeat) move(e.key === 'ArrowLeft' ? -1 : 1);
   }
 });
-const VERSION = '2.3.38';
+const VERSION = '2.3.39';
 
 // Web Audio and sound effects
 const musicNodes = new Set();
@@ -10510,7 +10510,7 @@ function rotationInterval(r = Math.random(), u = Math.random()) {
   return a[0] + Math.min(a[1] - a[0], Math.floor(u * (a[1] - a[0] + 1)));
 }
 const ROTATION_DURATION = 1.0,
-  ROTATION_HOLD = 0.1;
+  ROTATION_HOLD = 0.5;
 function newRotation() {
   return {
     remaining: rotationInterval(),

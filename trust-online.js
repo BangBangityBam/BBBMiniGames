@@ -1,0 +1,31 @@
+(() => {
+'use strict';
+// Host simulation, separate boards. Network and viewer-specific serialization follow separately.
+function create({type='coop',variant='Classic',difficulty=1,speed=130,custom=false,fake=true,reverse=true,swap=true,illusion=true,frequency='Mittel',skills=['focus','focus']}={},random=Math.random,checkpoint=null){
+ let rngState=Number.isInteger(random)&&random>=0&&random<=0xffffffff?random:null;
+ if(rngState!==null)random=()=>((rngState=(Math.imul(rngState,1664525)+1013904223)>>>0)/4294967296);
+ if(typeof random!=='function')throw Error('Invalid random source');
+ if(!['coop','versus'].includes(type)||!['Classic','Reverse','Don’t Move','Keep Moving','Illusion','Chaos'].includes(variant)||!Number.isInteger(difficulty)||difficulty<0||difficulty>3||!Number.isFinite(speed)||speed<40||speed>300||[custom,fake,reverse,swap,illusion].some(v=>typeof v!=='boolean')||!['Niedrig','Mittel','Hoch'].includes(frequency)||!Array.isArray(skills)||skills.length!==2||skills.some(s=>s!=='focus'&&(type!=='versus'||s!=='confusion')))throw Error('Invalid trust settings');
+ if(!custom){fake=reverse=swap=illusion=true;frequency='Mittel';}
+ const factor=[.75,1,1.25,1.55][difficulty],boards=[[],[]],players=skills.map(skill=>({x:180,y:180,skill,used:false,readyAt:0,next:1,nextTrick:8/factor,reverse:false,swap:false,alive:true,protectedUntil:0,dx:0,dy:0,inputUntil:0}));
+ let clock=0,count=3,lives=3,ended=false,winner=null;
+ const settings={type,variant,difficulty,speed,custom,fake,reverse,swap,illusion,frequency,skills:[...skills]};
+ if(checkpoint){
+ const c=JSON.parse(JSON.stringify(checkpoint)),n=(v,a=0,b=Number.MAX_SAFE_INTEGER)=>Number.isFinite(v)&&v>=a&&v<=b,i=(v,a,b)=>Number.isInteger(v)&&n(v,a,b),bool=v=>typeof v==='boolean',pair=v=>Array.isArray(v)&&v.length===2;
+ const hazard=h=>h&&['rule','moving'].includes(h.kind)&&bool(h.horizontal)&&bool(h.side)&&bool(h.fake)&&n(h.lane,24,336)&&n(h.born,0,c.clock+.41)&&n(h.speed,1,300)&&(h.kind!=='rule'||bool(h.still))&&(h.confusionOwner===undefined||i(h.confusionOwner,0,1))&&['active','done'].every(k=>h[k]===undefined||bool(h[k]))&&['drawX','drawY'].every(k=>h[k]===undefined||Number.isFinite(h[k]));
+ if(c.version!==1||!i(c.rngState,0,0xffffffff)||!n(c.clock)||!n(c.count,0,3)||!i(c.lives,0,3)||!bool(c.ended)||!(c.winner===null||i(c.winner,0,1))||!pair(c.players)||!c.players.every((p,j)=>p&&n(p.x,7,353)&&n(p.y,7,353)&&p.skill===skills[j]&&['used','reverse','swap','alive'].every(k=>bool(p[k]))&&['readyAt','next','nextTrick','protectedUntil','inputUntil'].every(k=>n(p[k]))&&n(p.dx,-1,1)&&n(p.dy,-1,1))||!pair(c.boards)||!c.boards.every(b=>Array.isArray(b)&&b.length<=64&&b.every(hazard)))throw Error('Invalid trust checkpoint');
+ rngState=c.rngState;({clock,count,lives,ended,winner}=c);players.splice(0,2,...c.players);boards.splice(0,2,...c.boards);
+ }
+ const clamp=x=>Math.max(7,Math.min(353,x));
+ return {checkpoint(){if(rngState===null)throw Error('Non-transferable random source');return JSON.parse(JSON.stringify({version:1,settings,rngState,clock,count,lives,ended,winner,players,boards}));},direction(i,x,y){const p=players[i];if(!p?.alive||ended||count>0||!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>1||Math.abs(y)>1)return false;Object.assign(p,{dx:x,dy:y,inputUntil:clock+.25});return true;},
+ ability(i){const p=players[i];if(!p?.alive||ended||count>0)return false;if(p.skill==='focus'){if(p.used||!boards[i].some(h=>h.born<=clock))return false;boards[i]=boards[i].filter(h=>h.born>clock);p.used=true;}else{if(clock<p.readyAt)return false;for(let j=0;j<3;j++)boards[1-i].push({kind:'moving',horizontal:random()<.5,lane:24+random()*312,side:random()<.5,fake:true,confusionOwner:i,born:clock+j*.2,speed:100*factor});p.readyAt=clock+20;}return true;},
+ tick(dt){if(ended||!Number.isFinite(dt)||dt<=0)return;dt=Math.min(.1,dt);if(count>0){count=Math.max(0,count-dt-1e-12);return;}clock+=dt;
+ players.forEach((p,i)=>{if(!p.alive)return;const ox=p.x,oy=p.y,n=Math.hypot(p.dx,p.dy),sign=p.reverse?-1:1;if(n&&clock<=p.inputUntil){p.x=clamp(p.x+sign*p.dx/n*dt*speed);p.y=clamp(p.y+sign*p.dy/n*dt*speed);}const moved=p.x!==ox||p.y!==oy;
+ if(clock>=p.nextTrick){if(reverse&&(custom||['Reverse','Chaos'].includes(variant)))p.reverse=!p.reverse;if(swap&&(custom||['Illusion','Chaos'].includes(variant)))p.swap=!p.swap;p.nextTrick=clock+8/factor;}
+ if(clock>=p.next){const horizontal=random()<.5,side=random()<.5,rule=['Don’t Move','Keep Moving','Chaos'].includes(variant)&&!boards[i].some(h=>h.kind==='rule')&&random()<.5;boards[i].push({kind:rule?'rule':'moving',horizontal,lane:Math.max(24,Math.min(336,(horizontal?p.y:p.x)+(random()-.5)*90)),side,still:variant==='Don’t Move'||(variant==='Chaos'&&side),fake:!rule&&fake&&random()<.35,born:clock,speed:100*factor});p.next=clock+Math.max(.7,2.8/factor-clock*.02)*({Niedrig:1.4,Mittel:1,Hoch:.7}[frequency]);}
+ for(const h of boards[i]){if(h.born>clock)continue;const age=clock-h.born,e=Math.max(0,age-.85);h.active=age>.85;if(h.kind==='rule'){if(clock>=p.protectedUntil&&h.active&&moved===h.still)p.alive=false;h.done=e>.4;continue;}const pos=h.active?(h.side?380-e*h.speed:-20+e*h.speed):(h.side?345:15);h.drawX=h.horizontal?pos:h.lane;h.drawY=h.horizontal?h.lane:pos;h.done=e*h.speed>400;if(clock>=p.protectedUntil&&h.active&&!h.fake&&Math.hypot(p.x-h.drawX,p.y-h.drawY)<20)p.alive=false;}boards[i]=boards[i].filter(h=>!h.done);});
+ if(type==='coop'){players.forEach(p=>{if(!p.alive&&lives>0&&--lives>0)Object.assign(p,{x:180,y:180,alive:true,protectedUntil:clock+2,dx:0,dy:0,inputUntil:0});});ended=lives===0;}else{ended=players.some(p=>!p.alive);if(ended)winner=players.every(p=>!p.alive)?null:players[0].alive?0:1;}
+ },snapshot(viewer){return {game:'trust',type,variant,difficulty,custom,illusion,count,clock,lives:type==='coop'?lives:null,ended,winner,score:clock*2,players:players.map(p=>({...p})),boards:boards.map(b=>b.filter(h=>h.born<=clock||viewer===undefined).map(h=>{const copy={...h};if(viewer!==undefined&&h.confusionOwner!==undefined&&viewer!==h.confusionOwner){delete copy.confusionOwner;copy.fake=false;}if(viewer!==undefined){for(const k of ["horizontal","side","lane","speed","done"])delete copy[k];}return copy;}))};}};
+}
+window.TrustOnline={create,restore(c){if(!c||!c.settings||typeof c.settings!=='object')throw Error('Invalid trust checkpoint');return create(c.settings,0,c);}};
+})();
