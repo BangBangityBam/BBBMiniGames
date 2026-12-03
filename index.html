@@ -1250,6 +1250,9 @@
         padding: .25rem .5rem;
         overflow-wrap: anywhere;
       }
+      #onlineLobby [data-editing-rules] :is([data-setup-only], [data-create], [data-create-friend], [data-start]) {
+        display: none;
+      }
       #onlineLobby :is(label, p, button) {
         overflow-wrap: anywhere;
       }
@@ -1392,17 +1395,17 @@
               <button type="submit">Server-Partie beitreten</button>
             </form>
             <section data-peer-settings>
-              <label>Spiel <select data-game><option value="pixel">Pixel Rush</option><option value="arena">Last Pixel Standing</option><option value="shadow">Escape Your Shadow</option><option value="trust">Trust Your Eyes</option></select></label>
+              <label data-setup-only>Spiel <select data-game><option value="pixel">Pixel Rush</option><option value="arena">Last Pixel Standing</option><option value="shadow">Escape Your Shadow</option><option value="trust">Trust Your Eyes</option></select></label>
             <div class="lobby-fields" data-settings="pixel">
               <label>Spielmodus <select data-mode aria-label="Spielmodus"><option value="coop">CO-OP</option><option value="versus">VERSUS</option><option value="coop:reverse">COOP – Umkehrmodus</option><option value="coop:time30">COOP – 30 s</option><option value="coop:time60">COOP – 60 s</option><option value="coop:time120">COOP – 120 s</option><option value="versus:reverse">VERSUS – Umkehrmodus</option><option value="versus:time30">VERSUS – 30 s</option><option value="versus:time60">VERSUS – 60 s</option><option value="versus:time120">VERSUS – 120 s</option><option value="coop:rotation">COOP – Random Rotation</option><option value="versus:rotation">VERSUS – Random Rotation</option></select></label>
               <label>Schwierigkeit <select data-difficulty aria-label="Schwierigkeit"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option></select></label>
-              <label>P1 <select data-skill0><option value="none">Classic</option><option value="shield">Shield</option><option value="freeze">Freeze</option></select></label>
-              <label>P2 <select data-skill1><option value="none">Classic</option><option value="shield">Shield</option><option value="freeze">Freeze</option></select></label>
-              <label>P1 Farbpalette <select data-vision0><option value="0">Standard</option><option value="1">Protanopie</option><option value="2">Deuteranopie</option><option value="3">Tritanopie</option><option value="4">Graustufen</option></select></label>
-              <label>P2 Farbpalette <select data-vision1><option value="0">Standard</option><option value="1">Protanopie</option><option value="2">Deuteranopie</option><option value="3">Tritanopie</option><option value="4">Graustufen</option></select></label>
-              <label>Pixel Rush – Gastgeberfarbe <input type="color" data-host-color value="#55e5e5"></label>
-              <label>Pixel Rush – eigene Gastfarbe <input type="color" data-guest-color value="#f6c65b" disabled></label>
-              <label>Eigene Gast-Farbpalette <select data-guest-vision disabled><option value="0">Standard</option><option value="1">Protanopie</option><option value="2">Deuteranopie</option><option value="3">Tritanopie</option><option value="4">Graustufen</option></select></label>
+              <label data-setup-only>P1 <select data-skill0><option value="none">Classic</option><option value="shield">Shield</option><option value="freeze">Freeze</option></select></label>
+              <label data-setup-only>P2 <select data-skill1><option value="none">Classic</option><option value="shield">Shield</option><option value="freeze">Freeze</option></select></label>
+              <label data-setup-only>P1 Farbpalette <select data-vision0><option value="0">Standard</option><option value="1">Protanopie</option><option value="2">Deuteranopie</option><option value="3">Tritanopie</option><option value="4">Graustufen</option></select></label>
+              <label data-setup-only>P2 Farbpalette <select data-vision1><option value="0">Standard</option><option value="1">Protanopie</option><option value="2">Deuteranopie</option><option value="3">Tritanopie</option><option value="4">Graustufen</option></select></label>
+              <label data-setup-only>Pixel Rush – Gastgeberfarbe <input type="color" data-host-color value="#55e5e5"></label>
+              <label data-setup-only>Pixel Rush – eigene Gastfarbe <input type="color" data-guest-color value="#f6c65b" disabled></label>
+              <label data-setup-only>Eigene Gast-Farbpalette <select data-guest-vision disabled><option value="0">Standard</option><option value="1">Protanopie</option><option value="2">Deuteranopie</option><option value="3">Tritanopie</option><option value="4">Graustufen</option></select></label>
             </div>
             <div class="lobby-fields" data-settings="arena" hidden>
               <label>Arena <select data-arena-variant><option>Classic</option><option>Endless</option><option>Chaos</option><option>Hardcore</option><option>Teams</option></select></label>
@@ -1413,9 +1416,9 @@
               <label>Arenagrösse <input type="number" data-arena-size min="6" max="24" value="12"></label>
               <label>Geschwindigkeit <input type="number" data-arena-speed min="80" max="200" value="130"></label>
               <label><input type="checkbox" data-arena-warning checked> Vorwarnung</label>
-              <label>Arena P1 <select data-arena-skill0><option value="none">Classic</option><option value="safeZone" selected>Safe Zone</option><option value="swapEnemy">Swap</option><option value="jump">Jump</option></select></label>
-              <label>Arena P2 <select data-arena-skill1><option value="none">Classic</option><option value="safeZone">Safe Zone</option><option value="swapEnemy">Swap</option><option value="jump" selected>Jump</option></select></label>
-              <label>Eigene Gast-Arena-Fähigkeit <select data-guest-arena-skill disabled><option value="">Gastgeber-Vorgabe</option><option value="none">Classic</option><option value="safeZone">Safe Zone</option><option value="swapEnemy">Swap</option><option value="jump">Jump</option></select></label>
+              <label data-setup-only>Arena P1 <select data-arena-skill0><option value="none">Classic</option><option value="safeZone" selected>Safe Zone</option><option value="swapEnemy">Swap</option><option value="jump">Jump</option></select></label>
+              <label data-setup-only>Arena P2 <select data-arena-skill1><option value="none">Classic</option><option value="safeZone">Safe Zone</option><option value="swapEnemy">Swap</option><option value="jump" selected>Jump</option></select></label>
+              <label data-setup-only>Eigene Gast-Arena-Fähigkeit <select data-guest-arena-skill disabled><option value="">Gastgeber-Vorgabe</option><option value="none">Classic</option><option value="safeZone">Safe Zone</option><option value="swapEnemy">Swap</option><option value="jump">Jump</option></select></label>
             </div>
             <div class="lobby-fields" data-settings="shadow" hidden>
               <label>Shadow-Modus <select data-shadow-type><option value="coop">CO-OP</option><option value="versus">VERSUS</option></select></label>
@@ -1427,9 +1430,9 @@
               <label><input type="checkbox" data-shadow-obstacles> Hindernisse</label>
               <label><input type="checkbox" data-shadow-laser> Laser</label>
               <label><input type="checkbox" data-shadow-zones> Gefahrenzonen</label>
-              <label>Shadow P1 <select data-shadow-skill0><option value="none">Classic</option><option value="freeze">Shadow Freeze</option><option value="erase">Shadow Erase</option><option value="reverse">Shadow Reverse</option><option value="reveal">Reveal</option></select></label>
-              <label>Shadow P2 <select data-shadow-skill1><option value="none">Classic</option><option value="freeze">Shadow Freeze</option><option value="erase">Shadow Erase</option><option value="reverse">Shadow Reverse</option><option value="reveal">Reveal</option></select></label>
-              <label>Eigene Gast-Shadow-Fähigkeit <select data-guest-shadow-skill disabled><option value="">Gastgeber-Vorgabe</option><option value="none">Classic</option><option value="freeze">Shadow Freeze</option><option value="erase">Shadow Erase</option><option value="reverse">Shadow Reverse</option><option value="reveal">Reveal</option></select></label>
+              <label data-setup-only>Shadow P1 <select data-shadow-skill0><option value="none">Classic</option><option value="freeze">Shadow Freeze</option><option value="erase">Shadow Erase</option><option value="reverse">Shadow Reverse</option><option value="reveal">Reveal</option></select></label>
+              <label data-setup-only>Shadow P2 <select data-shadow-skill1><option value="none">Classic</option><option value="freeze">Shadow Freeze</option><option value="erase">Shadow Erase</option><option value="reverse">Shadow Reverse</option><option value="reveal">Reveal</option></select></label>
+              <label data-setup-only>Eigene Gast-Shadow-Fähigkeit <select data-guest-shadow-skill disabled><option value="">Gastgeber-Vorgabe</option><option value="none">Classic</option><option value="freeze">Shadow Freeze</option><option value="erase">Shadow Erase</option><option value="reverse">Shadow Reverse</option><option value="reveal">Reveal</option></select></label>
             </div>
             <div class="lobby-fields" data-settings="trust" hidden>
               <label>Trust-Modus <select data-trust-type><option value="coop">CO-OP</option><option value="versus">VERSUS</option></select></label>
@@ -1442,15 +1445,19 @@
               <label>Trust Umkehr <input type="checkbox" data-trust-reverse checked></label>
               <label>Trust Farbwechsel <input type="checkbox" data-trust-swap checked></label>
               <label>Trust Täuschungseffekt <input type="checkbox" data-trust-illusion checked></label>
-              <label>Trust P1 <select data-trust-skill0><option value="focus">Focus</option><option value="confusion">Confusion (VERSUS)</option></select></label>
-              <label>Trust P2 <select data-trust-skill1><option value="focus">Focus</option><option value="confusion">Confusion (VERSUS)</option></select></label>
-              <label>Eigene Gast-Trust-Fähigkeit <select data-guest-trust-skill disabled><option value="">Gastgeber-Vorgabe</option><option value="focus">Focus</option><option value="confusion">Confusion (VERSUS)</option></select></label>
+              <label data-setup-only>Trust P1 <select data-trust-skill0><option value="focus">Focus</option><option value="confusion">Confusion (VERSUS)</option></select></label>
+              <label data-setup-only>Trust P2 <select data-trust-skill1><option value="focus">Focus</option><option value="confusion">Confusion (VERSUS)</option></select></label>
+              <label data-setup-only>Eigene Gast-Trust-Fähigkeit <select data-guest-trust-skill disabled><option value="">Gastgeber-Vorgabe</option><option value="focus">Focus</option><option value="confusion">Confusion (VERSUS)</option></select></label>
             </div>
               <button type="button" data-create-friend>Freundeslobby erstellen</button>
               <button type="button" data-create>Peer-to-Peer-Lobby erstellen</button>
               <button type="button" data-start disabled>Spiel starten</button>
+              <button type="button" data-save-rules hidden>Regeln speichern</button>
+              <button type="button" data-cancel-rules hidden>Abbrechen</button>
             </section>
             <p data-lobby-rules hidden></p>
+            <button type="button" data-edit-rules hidden>Regeln ändern</button>
+            <p data-rules-status role="status" hidden></p>
             <ol data-lobby-slots role="list" aria-label="Spielerplätze" hidden></ol>
             <button type="button" data-ready-toggle hidden>Bereit melden</button>
             <p data-ready-status role="status" hidden></p>
@@ -1565,7 +1572,7 @@
     <script defer src="./shadow-view.js" integrity="sha256-v4G042ZqxrIQAcDFcHRW2La2qEcHqsfKXtmp5rE1RHk="></script>
     <script defer src="./arena-view.js" integrity="sha256-2tTjp0LQX6gnNJDbhlUqAC8D5HRrmbWhG8tRuwmo8MI="></script>
     <script defer src="./authority-config.js" integrity="sha256-ovgW4NyTbJBKCkUyXnQR1Zd6r0UjPVw8eHlOzp15qOA="></script>
-    <script defer src="./authority-client.js" integrity="sha256-PxD1OPs1jzvdm4FNiBESDgq/907+pz32KBtXLQ07OKU="></script>
-    <script defer src="./lobby.js" integrity="sha256-9j9YXVwgzMrpN6f+1P3B8yQ26r+KfMHUmUxISgFgPK4="></script>
+    <script defer src="./authority-client.js" integrity="sha256-3Bb27C6jrWbSytAPpqABRBgCA7Sot1+uYtFxfZBP5Fo="></script>
+    <script defer src="./lobby.js" integrity="sha256-ILqo7RoWWGHtanY1OcvE96wNQkkO34QxrZe2zDkNCoY="></script>
   </body>
 </html>

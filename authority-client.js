@@ -79,6 +79,10 @@ function createLobbyMember({base,lobbyId,token},{trustedOrigins,fetcher=globalTh
    const {lobby}=await requestLobby(base,path+'/ready',token,{fetcher,timeout,method:'POST',body:{ready,settingsRevision}});
    return lobby;
   },
+  async updateRules(rules,settingsRevision){
+   const {lobby}=await requestLobby(base,path+'/rules',token,{fetcher,timeout,method:'POST',body:{...rules,settingsRevision}});
+   return lobby;
+  },
   async invite(page=globalThis.location?.href){
    const link=new URL(page);
    if(link.protocol!=='https:'||link.username||link.password||!base.startsWith('https:'))throw Error('Invitations require HTTPS');

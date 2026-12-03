@@ -11,6 +11,10 @@
   const lobbySlots = panel.querySelector('[data-lobby-slots]');
   const readyToggle = panel.querySelector('[data-ready-toggle]');
   const readyStatus = panel.querySelector('[data-ready-status]');
+  const editRules = panel.querySelector('[data-edit-rules]');
+  const saveRules = panel.querySelector('[data-save-rules]');
+  const cancelRules = panel.querySelector('[data-cancel-rules]');
+  const rulesStatus = panel.querySelector('[data-rules-status]');
   const link = panel.querySelector('[data-link]');
   const status = panel.querySelector('[data-status]');
   const launcher = document.getElementById('openOnlineLobby');
@@ -31,7 +35,7 @@
   }
   launcher.addEventListener('click', showLobby);
   let authorityStop, authorityClient, friendLobby, rtc, enrollment, resumeTransport, generation=0, match, frame;
-  let lobbyState, readyPending = false, readyRequest = 0;
+  let lobbyState, rulesRevision = null, lobbyWritePending = false, lobbyWrite = 0;
   const start=panel.querySelector('[data-start]'), mode=panel.querySelector('[data-mode]'), view=panel.querySelector('[data-view]');
   function stopMatch(){movement.hidden=true;controls(false);clearInterval(frame);frame=null;match?.dispose();match=null;if(start)start.disabled=true;if(view)view.textContent='';}
   function setupMatch(){if(match||!start||!window.ArcadeMatch)return;
@@ -96,8 +100,11 @@
   function close() {
     authorityStop?.(); authorityStop=null; authorityClient=null; stopMatch(); resumeTransport?.close(); resumeTransport=null; enrollment?.close(); enrollment=null; generation++; rtc?.close(); rtc=null;
     friendLobby = null;
+    if (rulesRevision !== null && lobbyState) applyRulesToForm(lobbyState);
     lobbyState = null;
-    readyPending = readyToggle.disabled = false;
+    lobbyWritePending = readyToggle.disabled = saveRules.disabled = cancelRules.disabled = false;
+    finishRulesEdit();
+    editRules.hidden = rulesStatus.hidden = true;
     createFriend.disabled = createInvite.disabled = false;
     lobbyRules.hidden = createInvite.hidden = copyInvite.hidden = inviteStatus.hidden = link.hidden = true;
     lobbySlots.hidden = readyToggle.hidden = readyStatus.hidden = true;
@@ -172,39 +179,49 @@
 
   const trustedOrigins = window.AuthorityConfig?.trustedOrigins || Object.freeze([]);
   const authority = window.AuthorityClient;
+  const customFields = {
+    arena: {size:'size', bots:'bots', speed:'speed', warning:'warning'},
+    shadow: {delay:'delay', shadowCount:'count', obstacles:'obstacles', laser:'laser', zones:'zones'},
+    trust: {speed:'speed', frequency:'frequency', fake:'fake', reverse:'reverse', swap:'swap', illusion:'illusion'},
+  };
+  function field(name) {
+    return panel.querySelector(`[data-${name}]`);
+  }
 
-  function selectedFriendSettings() {
+  function selectedRules() {
     const game = gameSelect.value;
-    const value = name => panel.querySelector(`[data-${name}]`).value;
-    const checked = name => panel.querySelector(`[data-${name}]`).checked;
     if (game === 'pixel') {
-      const [mode, variant = 'normal'] = value('mode').split(':');
-      return {game, mode, variant, difficulty: Number(value('difficulty')), rules: null,
-        preferences: {skill: value('skill0'), vision: Number(value('vision0')), color: value('host-color')}};
+      const [mode, variant = 'normal'] = field('mode').value.split(':');
+      return {mode, variant, difficulty: Number(field('difficulty').value), rules: null};
     }
-    const mode = value(game + '-type');
-    const variant = value(game + '-variant');
-    const difficulty = Number(value(game + '-difficulty'));
-    const skill = game === 'trust' && mode === 'coop' ? 'focus' : value(game + '-skill0');
-    let rules = null;
-    if (checked(game + '-custom')) {
-      if (game === 'arena') {
-        rules = {size: Number(value('arena-size')), bots: Number(value('arena-bots')),
-          speed: Number(value('arena-speed')), warning: checked('arena-warning')};
-      } else if (game === 'shadow') {
-        rules = {delay: Number(value('shadow-delay')), shadowCount: Number(value('shadow-count')),
-          obstacles: checked('shadow-obstacles'), laser: checked('shadow-laser'), zones: checked('shadow-zones')};
-      } else {
-        rules = {speed: Number(value('trust-speed')), frequency: value('trust-frequency'),
-          fake: checked('trust-fake'), reverse: checked('trust-reverse'),
-          swap: checked('trust-swap'), illusion: checked('trust-illusion')};
-      }
-    }
-    return {game, mode, variant, difficulty, rules, preferences: {skill}};
+    const mode = field(game + '-type').value;
+    const variant = field(game + '-variant').value;
+    const difficulty = Number(field(game + '-difficulty').value);
+    const rules = field(game + '-custom').checked ? Object.fromEntries(
+      Object.entries(customFields[game]).map(([key, name]) => {
+        const control = field(game + '-' + name);
+        if (control.type === 'checkbox') return [key, control.checked];
+        return [key, key === 'frequency' ? control.value : Number(control.value)];
+      })
+    ) : null;
+    return {mode, variant, difficulty, rules};
+  }
+
+  function validRuleFields(game, rules) {
+    return !rules || [...panel.querySelectorAll(`[data-settings="${game}"] input[type="number"]`)]
+      .every(input => input.reportValidity());
+  }
+
+  function finishRulesEdit() {
+    if (rulesRevision !== null) peerSettings.hidden = true;
+    rulesRevision = null;
+    peerSettings.removeAttribute('data-editing-rules');
+    saveRules.hidden = cancelRules.hidden = true;
   }
 
   function showFriendLobby(lobby) {
     lobbyState = lobby;
+    if (lobby.status !== 'waiting') finishRulesEdit();
     const labels = {normal: 'Classic', reverse: 'Umkehrmodus', time30: '30 s',
       time60: '60 s', time120: '120 s', rotation: 'Random Rotation'};
     const ruleLabels = {size: 'Arenagrösse', bots: 'Bots', speed: 'Tempo', warning: 'Vorwarnung',
@@ -247,24 +264,25 @@
     }
     lobbySlots.hidden = false;
     const own = lobby.players.find(player => player.id === lobby.viewerId);
-    readyToggle.hidden = !own || lobby.status !== 'waiting';
+    readyToggle.hidden = !own || lobby.status !== 'waiting' || rulesRevision !== null;
     const readyLabel = own?.ready ? 'Nicht mehr bereit' : 'Bereit melden';
     if (readyToggle.textContent !== readyLabel) readyToggle.textContent = readyLabel;
     createInvite.hidden = lobby.viewerId !== lobby.hostId || lobby.status !== 'waiting';
+    editRules.hidden = createInvite.hidden || rulesRevision !== null;
   }
 
   function watchFriendLobby(member, current, initial) {
     friendLobby = member;
     let timer;
     async function poll() {
-      const request = readyRequest;
+      const request = lobbyWrite;
       try {
         const lobby = await member.snapshot();
         if (current !== generation) return;
-        if (request === readyRequest && !readyPending) showFriendLobby(lobby);
+        if (request === lobbyWrite && !lobbyWritePending) showFriendLobby(lobby);
       } catch {
         if (current !== generation) return;
-        if (request === readyRequest && !readyPending) {
+        if (request === lobbyWrite && !lobbyWritePending) {
           status.textContent = 'Verbindung zur Freundeslobby unterbrochen – Wiederverbindung …';
         }
       }
@@ -278,12 +296,12 @@
   }
 
   readyToggle.addEventListener('click', async () => {
-    if (!friendLobby || !lobbyState || readyPending || lobbyState.status !== 'waiting') return;
+    if (!friendLobby || !lobbyState || lobbyWritePending || lobbyState.status !== 'waiting') return;
     const own = lobbyState.players.find(player => player.id === lobbyState.viewerId);
     if (!own) return;
     const current = generation;
-    readyRequest++;
-    readyPending = readyToggle.disabled = true;
+    lobbyWrite++;
+    lobbyWritePending = readyToggle.disabled = true;
     readyStatus.hidden = true;
     try {
       const lobby = await friendLobby.setReady(!own.ready, lobbyState.settingsRevision);
@@ -296,19 +314,97 @@
       readyStatus.hidden = false;
     } finally {
       if (current === generation) {
-        readyRequest++;
-        readyPending = readyToggle.disabled = false;
+        lobbyWrite++;
+        lobbyWritePending = readyToggle.disabled = false;
+      }
+    }
+  });
+
+  function applyRulesToForm({game, mode, settings}) {
+    gameSelect.value = game;
+    showSettings();
+    const {variant, difficulty, rules} = settings;
+    if (game === 'pixel') {
+      field('mode').value = variant === 'normal' ? mode : mode + ':' + variant;
+      field('difficulty').value = String(difficulty);
+    } else {
+      field(game + '-type').value = mode;
+      field(game + '-variant').value = variant;
+      field(game + '-difficulty').value = String(difficulty);
+      field(game + '-custom').checked = !!rules;
+      if (rules) {
+        for (const [key, name] of Object.entries(customFields[game])) {
+          const control = field(game + '-' + name);
+          if (control.type === 'checkbox') control.checked = rules[key];
+          else control.value = String(rules[key]);
+        }
+      }
+    }
+  }
+
+  editRules.addEventListener('click', () => {
+    if (!lobbyState || lobbyWritePending || rulesRevision !== null) return;
+    const {game, settingsRevision, viewerId, hostId, status: phase} = lobbyState;
+    if (viewerId !== hostId || phase !== 'waiting') return;
+    applyRulesToForm(lobbyState);
+    rulesRevision = settingsRevision;
+    rulesStatus.hidden = true;
+    peerSettings.setAttribute('data-editing-rules', '');
+    peerSettings.hidden = saveRules.hidden = cancelRules.hidden = false;
+    showFriendLobby(lobbyState);
+    field(game === 'pixel' ? 'mode' : game + '-type').focus();
+  });
+
+  cancelRules.addEventListener('click', () => {
+    if (rulesRevision === null || lobbyWritePending) return;
+    applyRulesToForm(lobbyState);
+    finishRulesEdit();
+    rulesStatus.hidden = true;
+    showFriendLobby(lobbyState);
+    editRules.focus();
+  });
+
+  saveRules.addEventListener('click', async () => {
+    if (!friendLobby || rulesRevision === null || lobbyWritePending) return;
+    const rules = selectedRules();
+    if (!validRuleFields(lobbyState.game, rules.rules)) return;
+    const current = generation;
+    const revision = rulesRevision;
+    lobbyWrite++;
+    lobbyWritePending = saveRules.disabled = cancelRules.disabled = true;
+    rulesStatus.hidden = true;
+    try {
+      const lobby = await friendLobby.updateRules(rules, revision);
+      if (current !== generation) return;
+      finishRulesEdit();
+      showFriendLobby(lobby);
+      rulesStatus.textContent = lobby.settingsRevision === revision
+        ? 'Regeln unverändert'
+        : 'Regeln gespeichert. Alle müssen sich erneut bereit melden.';
+      rulesStatus.hidden = false;
+      editRules.focus();
+    } catch (error) {
+      if (current !== generation) return;
+      rulesStatus.textContent = error.status === 409
+        ? 'Die Lobby wurde geändert. Öffne die Regeln erneut.'
+        : error.status === 400 ? 'Spielregeln ungültig' : 'Spielregeln konnten nicht gespeichert werden';
+      rulesStatus.hidden = false;
+    } finally {
+      if (current === generation) {
+        lobbyWrite++;
+        lobbyWritePending = saveRules.disabled = cancelRules.disabled = false;
       }
     }
   });
 
   createFriend.addEventListener('click', async () => {
-    const settings = selectedFriendSettings();
-    if (settings.rules) {
-      for (const input of panel.querySelectorAll(`[data-settings="${settings.game}"] input[type="number"]`)) {
-        if (!input.reportValidity()) return;
-      }
-    }
+    const game = gameSelect.value;
+    const rules = selectedRules();
+    if (!validRuleFields(game, rules.rules)) return;
+    const preferences = game === 'pixel'
+      ? {skill: field('skill0').value, vision: Number(field('vision0').value), color: field('host-color').value}
+      : {skill: game === 'trust' && rules.mode === 'coop' ? 'focus' : field(game + '-skill0').value};
+    const settings = {game, ...rules, preferences};
     close();
     join.hidden = peerSettings.hidden = true;
     status.textContent = 'Freundeslobby wird erstellt …';
