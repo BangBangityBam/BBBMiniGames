@@ -83,6 +83,14 @@ function createLobbyMember({base,lobbyId,token},{trustedOrigins,fetcher=globalTh
    const {lobby}=await requestLobby(base,path+'/rules',token,{fetcher,timeout,method:'POST',body:{...rules,settingsRevision}});
    return lobby;
   },
+  async start(settingsRevision){
+   const {lobby}=await requestLobby(base,path+'/start',token,{fetcher,timeout,method:'POST',body:{settingsRevision}});
+   return lobby;
+  },
+  match(matchId){
+   if(matchId!==lobbyId)throw Error('Invalid lobby match');
+   return create({base,token,matchId,trustedOrigins,fetcher,timeout});
+  },
   async invite(page=globalThis.location?.href){
    const link=new URL(page);
    if(link.protocol!=='https:'||link.username||link.password||!base.startsWith('https:'))throw Error('Invitations require HTTPS');

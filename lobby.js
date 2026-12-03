@@ -11,6 +11,8 @@
   const lobbySlots = panel.querySelector('[data-lobby-slots]');
   const readyToggle = panel.querySelector('[data-ready-toggle]');
   const readyStatus = panel.querySelector('[data-ready-status]');
+  const startFriend = panel.querySelector('[data-start-friend]');
+  const startStatus = panel.querySelector('[data-start-status]');
   const editRules = panel.querySelector('[data-edit-rules]');
   const saveRules = panel.querySelector('[data-save-rules]');
   const cancelRules = panel.querySelector('[data-cancel-rules]');
@@ -98,7 +100,7 @@
   function detachHost(){if(role!=='host'||!match?.isActive())return false;match.disconnect();state='detached';status.textContent='Mitspieler getrennt – Partie läuft weiter';create.disabled=true;return true;}
   function send(message) { channel?.postMessage({...message, from:id}); }
   function close() {
-    authorityStop?.(); authorityStop=null; authorityClient=null; stopMatch(); resumeTransport?.close(); resumeTransport=null; enrollment?.close(); enrollment=null; generation++; rtc?.close(); rtc=null;
+    authorityStop?.(); authorityStop=null; authorityClient?.disconnect().catch(()=>{}); authorityClient=null; stopMatch(); resumeTransport?.close(); resumeTransport=null; enrollment?.close(); enrollment=null; generation++; rtc?.close(); rtc=null;
     friendLobby = null;
     if (rulesRevision !== null && lobbyState) applyRulesToForm(lobbyState);
     lobbyState = null;
@@ -107,7 +109,8 @@
     editRules.hidden = rulesStatus.hidden = true;
     createFriend.disabled = createInvite.disabled = false;
     lobbyRules.hidden = createInvite.hidden = copyInvite.hidden = inviteStatus.hidden = link.hidden = true;
-    lobbySlots.hidden = readyToggle.hidden = readyStatus.hidden = true;
+    lobbySlots.hidden = readyToggle.hidden = readyStatus.hidden = startFriend.hidden = startStatus.hidden = true;
+    startFriend.disabled = true;
     lobbySlots.replaceChildren();
     link.value = '';
     clearInterval(timer); timer=null;
@@ -269,6 +272,29 @@
     if (readyToggle.textContent !== readyLabel) readyToggle.textContent = readyLabel;
     createInvite.hidden = lobby.viewerId !== lobby.hostId || lobby.status !== 'waiting';
     editRules.hidden = createInvite.hidden || rulesRevision !== null;
+    startFriend.hidden = editRules.hidden;
+    startFriend.disabled = lobbyWritePending || !canStartFriend(lobby);
+  }
+
+  function canStartFriend(lobby) {
+    return !!lobby && lobby.viewerId === lobby.hostId && lobby.status === 'waiting'
+      && lobby.players.length >= lobby.minPlayers && lobby.players.length <= lobby.maxPlayers
+      && lobby.players.every(player => player.connected && player.ready);
+  }
+
+  function showOrAttachFriendLobby(member, lobby, current) {
+    if (lobby.status !== 'started' || !lobby.matchId) {
+      showFriendLobby(lobby);
+      return false;
+    }
+    const matchClient = member.match(lobby.matchId);
+    authorityStop?.();
+    finishRulesEdit();
+    lobbyRules.hidden = lobbySlots.hidden = readyToggle.hidden = readyStatus.hidden = editRules.hidden = rulesStatus.hidden = true;
+    createInvite.hidden = copyInvite.hidden = inviteStatus.hidden = link.hidden = startFriend.hidden = startStatus.hidden = true;
+    link.value = '';
+    watchAuthorityMatch(matchClient, current);
+    return true;
   }
 
   function watchFriendLobby(member, current, initial) {
@@ -279,7 +305,7 @@
       try {
         const lobby = await member.snapshot();
         if (current !== generation) return;
-        if (request === lobbyWrite && !lobbyWritePending) showFriendLobby(lobby);
+        if (request === lobbyWrite && !lobbyWritePending && showOrAttachFriendLobby(member, lobby, current)) return;
       } catch {
         if (current !== generation) return;
         if (request === lobbyWrite && !lobbyWritePending) {
@@ -290,8 +316,7 @@
     }
     authorityStop = () => clearTimeout(timer);
     if (initial) {
-      showFriendLobby(initial);
-      timer = setTimeout(poll, 1500);
+      if (!showOrAttachFriendLobby(member, initial, current)) timer = setTimeout(poll, 1500);
     } else poll();
   }
 
@@ -316,6 +341,32 @@
       if (current === generation) {
         lobbyWrite++;
         lobbyWritePending = readyToggle.disabled = false;
+        startFriend.disabled = startFriend.hidden || !canStartFriend(lobbyState);
+      }
+    }
+  });
+
+  startFriend.addEventListener('click', async () => {
+    if (!friendLobby || lobbyWritePending || rulesRevision !== null || !canStartFriend(lobbyState)) return;
+    const current = generation;
+    const member = friendLobby;
+    lobbyWrite++;
+    lobbyWritePending = startFriend.disabled = true;
+    startStatus.hidden = true;
+    try {
+      const lobby = await member.start(lobbyState.settingsRevision);
+      if (current === generation) showOrAttachFriendLobby(member, lobby, current);
+    } catch (error) {
+      if (current !== generation) return;
+      startStatus.textContent = error.status === 422
+        ? 'Die Spielsimulation unterstützt diese Spieleranzahl noch nicht.'
+        : error.status === 409 ? 'Die Lobby ist noch nicht startbereit.' : 'Die Partie konnte nicht gestartet werden.';
+      startStatus.hidden = false;
+    } finally {
+      if (current === generation) {
+        lobbyWrite++;
+        lobbyWritePending = false;
+        startFriend.disabled = startFriend.hidden || !canStartFriend(lobbyState);
       }
     }
   });
@@ -393,6 +444,7 @@
       if (current === generation) {
         lobbyWrite++;
         lobbyWritePending = saveRules.disabled = cancelRules.disabled = false;
+        startFriend.disabled = startFriend.hidden || !canStartFriend(lobbyState);
       }
     }
   });
@@ -453,6 +505,41 @@
     inviteStatus.hidden = false;
   });
 
+  function watchAuthorityMatch(client, current) {
+    authorityClient = client;
+    status.textContent = 'Server-Verbindung wird aufgebaut …';
+    authorityStop = client.watch({
+      onSnapshot(s) {
+        if (current !== generation) return;
+        movement.hidden = false;
+        status.textContent = s.ended ? 'Server-Partie beendet'
+          : s.waitingForPlayers ? 'Warte auf die Verbindung der Mitspieler …' : 'Server-Partie verbunden';
+        arena = ['arena', 'shadow', 'trust'].includes(s.game);
+        const i = s.viewer, own = (arena ? s.players : s.boards)?.[i];
+        controls(Number.isInteger(i) && !!own?.alive && !s.waitingForPlayers && !s.ended && !(s.count > 0) && !(s.rotationLeft > 0));
+        if (skillButton) {
+          const a = s.game === 'arena' ? s.abilities?.[i] : own;
+          skillButton.hidden = !a?.skill || a.skill === 'none';
+          skillButton.disabled = !playable || !!a?.armed || !!a?.used || (a?.cooldown || 0) > 0 || (a?.readyAt || 0) > (s.clock || 0);
+          skillButton.textContent = a?.skill || '';
+        }
+        if (pullButton) {
+          pullButton.hidden = s.game !== 'arena' || s.type !== 'coop';
+          pullButton.disabled = !playable || pullButton.hidden || s.pullReady?.[i] > s.clock;
+        }
+        const renderer = s.game === 'trust' ? window.TrustView : s.game === 'shadow' ? window.ShadowView : s.game === 'arena' ? window.ArenaView : window.PixelView;
+        const svg = renderer?.render(s);
+        if (svg) view.replaceChildren(svg);
+        else view.textContent = renderer?.summary(s) || '';
+      },
+      onError() {
+        if (current !== generation) return;
+        controls(false);
+        status.textContent = 'Server-Verbindung unterbrochen – Wiederverbindung …';
+      }
+    });
+  }
+
   function connectAuthority(invite) {
     showLobby();
     close();
@@ -466,37 +553,7 @@
         watchFriendLobby(client, current);
         return;
       }
-      authorityClient = client;
-      status.textContent = 'Server-Verbindung wird aufgebaut …';
-      authorityStop = client.watch({
-        onSnapshot(s) {
-          if (current !== generation) return;
-          movement.hidden = false;
-          status.textContent = s.ended ? 'Server-Partie beendet' : 'Server-Partie verbunden';
-          arena = ['arena', 'shadow', 'trust'].includes(s.game);
-          const i = s.viewer, own = (arena ? s.players : s.boards)?.[i];
-          controls([0, 1].includes(i) && !!own?.alive && !s.ended && !(s.count > 0) && !(s.rotationLeft > 0));
-          if (skillButton) {
-            const a = s.game === 'arena' ? s.abilities?.[i] : own;
-            skillButton.hidden = !a?.skill || a.skill === 'none';
-            skillButton.disabled = !playable || !!a?.armed || !!a?.used || (a?.cooldown || 0) > 0 || (a?.readyAt || 0) > (s.clock || 0);
-            skillButton.textContent = a?.skill || '';
-          }
-          if (pullButton) {
-            pullButton.hidden = s.game !== 'arena' || s.type !== 'coop';
-            pullButton.disabled = !playable || pullButton.hidden || s.pullReady?.[i] > s.clock;
-          }
-          const renderer = s.game === 'trust' ? window.TrustView : s.game === 'shadow' ? window.ShadowView : s.game === 'arena' ? window.ArenaView : window.PixelView;
-          const svg = renderer?.render(s);
-          if (svg) view.replaceChildren(svg);
-          else view.textContent = renderer?.summary(s) || '';
-        },
-        onError() {
-          if (current !== generation) return;
-          controls(false);
-          status.textContent = 'Server-Verbindung unterbrochen – Wiederverbindung …';
-        }
-      });
+      watchAuthorityMatch(client, current);
     }).catch(() => {
       if (current !== generation) return;
       join.hidden = false;
