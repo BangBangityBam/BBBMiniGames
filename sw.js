@@ -4,7 +4,7 @@ const prefix = 'mini-arcade-v1:' + scope.pathname + ':';
 const CACHE = prefix + VERSION;
 const DIGESTS = {
   "./authority-config.js": "a2f816e0dc936c904a0a45325e7411d5977aaf45233d5c3c78794ece9d79a8e0",
-  "./authority-client.js": "407db265a3d75a4f74ad57fb0c0add2ad235f96b7430fc939b8d9820cd8fbf0b",
+  "./authority-client.js": "bd9051f23a564577faf4f6c9a3353d83257d0b83074c9588dc88ffea79ae25b2",
   "./trust-view.js": "22a1ef2b3d640c293ecc162648cc6c33a853d7c8b75b316fcbf2508f86e30cc3",
   "./shadow-view.js": "ae04025df5a28086a9e6a885c89ac1f10150f567df5f2a6dcb56c0f815061f87",
   "./arena-view.js": "af1281c17e3c0673ba68f8ffa14b3b360f3df501a6c4ab6e1b8b1fdbf3164225",
@@ -16,9 +16,9 @@ const DIGESTS = {
   "./pixel-online.js": "2ba039e49548c38bb8c1015eb6648c0b6cb097aa86d8b8935b71a4504698626a",
   "./online.js": "7fb9086d057f0ac3c3c73cc01220b31fdbf3b06fc28d10a01f647e6b31238eff",
   "./rtc-online.js": "c0161d0c6cb4dddf22a016c699c9f6125522ac822586dd36350f02203add39c1",
-  "./lobby.js": "9f57df2c5eeb651ae90664443272162d0150b91728d3ee4da7e4c5a2117ce907",
+  "./lobby.js": "e5939306730d4d82de719b46159b18bbaf1836856b1c68dc16564b457fab3dd9",
 
-  "./index.html": "e4744bd4bc92f672267ef361c375e3eabcd8a67220c9317f3a0868371ed21166",
+  "./index.html": "2d5a07ebf4faed006ae3db5f7a1059a282779d1e6c25d4546069b0afb9ad1954",
   "./pixel-rush.html": "4d948fbbcfef59ee9a6b9ec554be53260068c9ada262c06fbf98ca620916b575",
   "./characters.html": "205d5260510480166ea00c3832f5979838b61f6859f49a1f6dee535c2abc646c",
   "./repair.html": "6b47eec476247943e9dd151a7d87225acc6815d6b82470fc1ae1eb15e91f3b9d",

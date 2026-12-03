@@ -25,17 +25,41 @@ function create({base='',token,matchId,fetcher=globalThis.fetch,timeout=5000,tru
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),timeout);
   try{const headers={Authorization:'Bearer '+token};if(matchId!==undefined)headers['X-Match-Id']=matchId;if(connection)headers['X-Connection-Id']=connection;if(body!==undefined)headers['Content-Type']='application/json';
    const r=await fetcher(base+path,{method:path==='/snapshot'?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body),signal:controller.signal,cache:'no-store',redirect:'error',credentials:'omit'});
-   if(!r.ok)throw Error('Authority HTTP '+r.status);return await r.json();
+   if(!r.ok)throw Object.assign(Error('Authority HTTP '+r.status),{status:r.status});return await r.json();
   }finally{clearTimeout(timer);}
  }
  function current(){if(!id)throw Error('Not attached');return id;}
  const api={attach(){return serialize(async()=>{const g=++generation;id=null;const result=await request('/attach');if(g!==generation)throw Error('Superseded attachment');if(!/^[a-f0-9]{64}$/.test(result.id))throw Error('Invalid connection ID');id=result.id;seq=0;return result.snapshot;});},async snapshot(){const g=generation;const result=await request('/snapshot',current());if(g!==generation)throw Error('Superseded connection');return result;},async input(p){const g=generation;const result=await request('/input',current(),{...p,seq:++seq});if(g!==generation)throw Error('Superseded connection');return result.accepted===true;},disconnect(){stopWatch?.();return serialize(async()=>{const old=current();++generation;id=null;await request('/disconnect',old);});}};
- api.watch=({onSnapshot,onError=()=>{},interval=250,retry=1000}={})=>{
+ api.watch=({onSnapshot,onError=()=>{},onUnavailable=()=>{},interval=250,retry=1000}={})=>{
   if(typeof onSnapshot!=='function'||!Number.isFinite(interval)||interval<50||!Number.isFinite(retry)||retry<50)throw Error('Invalid watch options');
   if(watching)throw Error('Already watching');watching=true;
   let stopped=false,timer;
-  async function poll(){let delay=interval;const g=generation;try{const snapshot=id?await api.snapshot():await api.attach();if(!stopped)onSnapshot(snapshot);}catch(e){if(!stopped){if(g===generation){id=null;++generation;}delay=retry;onError(e);}}finally{if(!stopped)timer=setTimeout(poll,delay);}}
-  const stop=()=>{if(stopped)return;stopped=true;watching=false;stopWatch=null;clearTimeout(timer);};stopWatch=stop;poll();return stop;
+  const stop=()=>{
+   if(stopped)return;
+   stopped=true;watching=false;stopWatch=null;clearTimeout(timer);
+  };
+  async function poll(){
+   let delay=interval;
+   const attaching=!id,g=generation;
+   try{
+    const snapshot=attaching?await api.attach():await api.snapshot();
+    if(!stopped)onSnapshot(snapshot);
+   }catch(error){
+    if(stopped)return;
+    // A rejected connection ID can be renewed, but a rejected membership credential cannot.
+    if(attaching&&error.status===401&&generation===g+1){
+     stop();
+     onUnavailable();
+     return;
+    }
+    if(g===generation){id=null;++generation;}
+    delay=retry;
+    onError(error);
+   }finally{
+    if(!stopped)timer=setTimeout(poll,delay);
+   }
+  }
+  stopWatch=stop;poll();return stop;
  };
  return Object.freeze(api);
 }

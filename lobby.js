@@ -282,6 +282,7 @@
         label = player.id === lobby.hostId ? 'Host' : 'Belegt';
         if (player.id === lobby.viewerId) label += ' (du)';
         label += player.ready ? ' · Bereit' : ' · Nicht bereit';
+        if (!player.connected) label += ' · Getrennt';
       }
       return `Platz ${slot + 1} · ${label}`;
     });
@@ -362,6 +363,12 @@
     return true;
   }
 
+  function endAuthoritySession(message) {
+    close();
+    join.hidden = peerSettings.hidden = false;
+    status.textContent = message;
+  }
+
   function watchFriendLobby(member, current, initial) {
     friendLobby = member;
     let timer;
@@ -370,10 +377,18 @@
       try {
         const lobby = await member.snapshot();
         if (current !== generation) return;
-        if (request === lobbyWrite && !lobbyWritePending && showOrAttachFriendLobby(member, lobby, current)) return;
-      } catch {
+        if (request === lobbyWrite && !lobbyWritePending) {
+          readyToggle.disabled = false;
+          if (showOrAttachFriendLobby(member, lobby, current)) return;
+        }
+      } catch (error) {
         if (current !== generation) return;
         if (request === lobbyWrite && !lobbyWritePending) {
+          if (error.status === 401) {
+            endAuthoritySession('Freundeslobby nicht mehr verfügbar');
+            return;
+          }
+          startFriend.disabled = readyToggle.disabled = true;
           status.textContent = 'Verbindung zur Freundeslobby unterbrochen – Wiederverbindung …';
         }
       }
@@ -412,7 +427,7 @@
   });
 
   startFriend.addEventListener('click', async () => {
-    if (!friendLobby || lobbyWritePending || rulesRevision !== null || !canStartFriend(lobbyState)) return;
+    if (!friendLobby || startFriend.disabled || lobbyWritePending || rulesRevision !== null || !canStartFriend(lobbyState)) return;
     const current = generation;
     const member = friendLobby;
     lobbyWrite++;
@@ -656,6 +671,9 @@
         if (current !== generation) return;
         controls(false);
         status.textContent = 'Server-Verbindung unterbrochen – Wiederverbindung …';
+      },
+      onUnavailable() {
+        if (current === generation) endAuthoritySession('Server-Partie nicht mehr verfügbar');
       }
     });
   }
