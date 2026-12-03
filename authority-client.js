@@ -48,15 +48,25 @@ function lobbyPath(id){
  if(typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id))throw Error('Invalid lobby ID');
  return '/lobbies/'+id;
 }
-async function requestLobby(base,path,token,{fetcher,timeout,method,retryKey}){
+async function requestLobby(base,path,token,{fetcher,timeout,method,retryKey,body}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
  try{
-  const headers={Authorization:'Bearer '+token};
+  const headers={};
+  if(token!==undefined)headers.Authorization='Bearer '+token;
   if(retryKey)headers['X-Redemption-Key']=retryKey;
-  const response=await fetcher(base+path,{method,headers,signal:controller.signal,cache:'no-store',redirect:'error',credentials:'omit'});
+  if(body!==undefined)headers['Content-Type']='application/json';
+  const response=await fetcher(base+path,{method,headers,body:JSON.stringify(body),signal:controller.signal,cache:'no-store',redirect:'error',credentials:'omit'});
   if(!response.ok)throw Object.assign(Error('Authority HTTP '+response.status),{status:response.status});
   return await response.json();
  }finally{clearTimeout(timer);}
+}
+async function createFriendLobby({base,settings},{trustedOrigins,fetcher=globalThis.fetch,timeout=5000}={}){
+ if(!Array.isArray(trustedOrigins)||!trustedOrigins.length)throw Error('Authority trust policy required');
+ base=endpoint(base,trustedOrigins);
+ if(!base.startsWith('https://'))throw Error('Lobby creation requires HTTPS');
+ const {token,lobby}=await requestLobby(base,'/lobbies',undefined,{fetcher,timeout,method:'POST',body:settings});
+ const member=createLobbyMember({base,lobbyId:lobby.id,token},{trustedOrigins,fetcher,timeout});
+ return {member,lobby};
 }
 function createLobbyMember({base,lobbyId,token},{trustedOrigins,fetcher=globalThis.fetch,timeout=5000}={}){
  if(!Array.isArray(trustedOrigins)||!trustedOrigins.length)throw Error('Authority trust policy required');
@@ -115,6 +125,6 @@ function consumeInvitation({location,history},{trustedOrigins}={}){
  lobbyPath(lobbyId);
  return Object.freeze({base,lobbyId,ticket});
 }
-const api={create,createForLobby,createLobbyMember,redeemForLobby,redemptionKey,redeemWithRetry,consumeInvitation};
+const api={create,createForLobby,createFriendLobby,createLobbyMember,redeemForLobby,redemptionKey,redeemWithRetry,consumeInvitation};
 if(typeof module!=='undefined')module.exports=api;else globalThis.AuthorityClient=api;
 })();

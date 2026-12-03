@@ -1375,8 +1375,6 @@
               <button type="submit">Server-Partie beitreten</button>
             </form>
             <section data-peer-settings>
-              <button type="button" data-create>Peer-to-Peer-Lobby erstellen</button>
-              <input data-link aria-label="Einladungslink" readonly hidden>
               <label>Spiel <select data-game><option value="pixel">Pixel Rush</option><option value="arena">Last Pixel Standing</option><option value="shadow">Escape Your Shadow</option><option value="trust">Trust Your Eyes</option></select></label>
             <div class="lobby-fields" data-settings="pixel">
               <label>Spielmodus <select data-mode aria-label="Spielmodus"><option value="coop">CO-OP</option><option value="versus">VERSUS</option><option value="coop:reverse">COOP – Umkehrmodus</option><option value="coop:time30">COOP – 30 s</option><option value="coop:time60">COOP – 60 s</option><option value="coop:time120">COOP – 120 s</option><option value="versus:reverse">VERSUS – Umkehrmodus</option><option value="versus:time30">VERSUS – 30 s</option><option value="versus:time60">VERSUS – 60 s</option><option value="versus:time120">VERSUS – 120 s</option><option value="coop:rotation">COOP – Random Rotation</option><option value="versus:rotation">VERSUS – Random Rotation</option></select></label>
@@ -1431,8 +1429,15 @@
               <label>Trust P2 <select data-trust-skill1><option value="focus">Focus</option><option value="confusion">Confusion (VERSUS)</option></select></label>
               <label>Eigene Gast-Trust-Fähigkeit <select data-guest-trust-skill disabled><option value="">Gastgeber-Vorgabe</option><option value="focus">Focus</option><option value="confusion">Confusion (VERSUS)</option></select></label>
             </div>
+              <button type="button" data-create-friend>Freundeslobby erstellen</button>
+              <button type="button" data-create>Peer-to-Peer-Lobby erstellen</button>
               <button type="button" data-start disabled>Spiel starten</button>
             </section>
+            <p data-lobby-rules hidden></p>
+            <button type="button" data-create-invite hidden>Einladungslink erstellen</button>
+            <input data-link aria-label="Einladungslink" readonly hidden>
+            <button type="button" data-copy-invite hidden>Link kopieren</button>
+            <p data-invite-status role="status" hidden></p>
             <div data-view></div>
             <div class="lobby-controls" data-controls hidden>
               <button type="button" data-up aria-label="Oben" hidden disabled>↑</button>
@@ -1540,7 +1545,7 @@
     <script defer src="./shadow-view.js" integrity="sha256-v4G042ZqxrIQAcDFcHRW2La2qEcHqsfKXtmp5rE1RHk="></script>
     <script defer src="./arena-view.js" integrity="sha256-2tTjp0LQX6gnNJDbhlUqAC8D5HRrmbWhG8tRuwmo8MI="></script>
     <script defer src="./authority-config.js" integrity="sha256-ovgW4NyTbJBKCkUyXnQR1Zd6r0UjPVw8eHlOzp15qOA="></script>
-    <script defer src="./authority-client.js" integrity="sha256-yTtgEE0YfaFW+6QqqxWAJQxXKtDU6qnypKITkzQdg4g="></script>
-    <script defer src="./lobby.js" integrity="sha256-wWO/lzw7poDsBLl40myFrPEgtQL9PJQgbPRiu0JSpiw="></script>
+    <script defer src="./authority-client.js" integrity="sha256-9FAOjW50KzE2lo0c4q8jQhFwFVafJGCCpbpfZ8h4rn4="></script>
+    <script defer src="./lobby.js" integrity="sha256-nlF8bsw7jgmcg/yxDpCr2TkaEjEL5p8b38Shn7kaKr8="></script>
   </body>
 </html>

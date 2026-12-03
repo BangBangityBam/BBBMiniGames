@@ -3,6 +3,11 @@
   const panel = document.getElementById('onlineLobby');
   if (!panel) return;
   const create = panel.querySelector('[data-create]');
+  const createFriend = panel.querySelector('[data-create-friend]');
+  const createInvite = panel.querySelector('[data-create-invite]');
+  const copyInvite = panel.querySelector('[data-copy-invite]');
+  const inviteStatus = panel.querySelector('[data-invite-status]');
+  const lobbyRules = panel.querySelector('[data-lobby-rules]');
   const link = panel.querySelector('[data-link]');
   const status = panel.querySelector('[data-status]');
   const launcher = document.getElementById('openOnlineLobby');
@@ -22,7 +27,7 @@
     if (!panel.open) panel.showModal();
   }
   launcher.addEventListener('click', showLobby);
-  let authorityStop, authorityClient, rtc, enrollment, resumeTransport, generation=0, match, frame;
+  let authorityStop, authorityClient, friendLobby, rtc, enrollment, resumeTransport, generation=0, match, frame;
   const start=panel.querySelector('[data-start]'), mode=panel.querySelector('[data-mode]'), view=panel.querySelector('[data-view]');
   function stopMatch(){movement.hidden=true;controls(false);clearInterval(frame);frame=null;match?.dispose();match=null;if(start)start.disabled=true;if(view)view.textContent='';}
   function setupMatch(){if(match||!start||!window.ArcadeMatch)return;
@@ -86,6 +91,10 @@
   function send(message) { channel?.postMessage({...message, from:id}); }
   function close() {
     authorityStop?.(); authorityStop=null; authorityClient=null; stopMatch(); resumeTransport?.close(); resumeTransport=null; enrollment?.close(); enrollment=null; generation++; rtc?.close(); rtc=null;
+    friendLobby = null;
+    createFriend.disabled = createInvite.disabled = false;
+    lobbyRules.hidden = createInvite.hidden = copyInvite.hidden = inviteStatus.hidden = link.hidden = true;
+    link.value = '';
     clearInterval(timer); timer=null;
     if (channel) { send({type:'leave'}); channel.close(); channel = null; }
     guest = null; hostId = null;
@@ -156,13 +165,69 @@
   const trustedOrigins = window.AuthorityConfig?.trustedOrigins || Object.freeze([]);
   const authority = window.AuthorityClient;
 
-  function watchFriendLobby(member, current) {
+  function selectedFriendSettings() {
+    const game = gameSelect.value;
+    const value = name => panel.querySelector(`[data-${name}]`).value;
+    const checked = name => panel.querySelector(`[data-${name}]`).checked;
+    if (game === 'pixel') {
+      const [mode, variant = 'normal'] = value('mode').split(':');
+      return {game, mode, variant, difficulty: Number(value('difficulty')), rules: null,
+        preferences: {skill: value('skill0'), vision: Number(value('vision0')), color: value('host-color')}};
+    }
+    const mode = value(game + '-type');
+    const variant = value(game + '-variant');
+    const difficulty = Number(value(game + '-difficulty'));
+    const skill = game === 'trust' && mode === 'coop' ? 'focus' : value(game + '-skill0');
+    let rules = null;
+    if (checked(game + '-custom')) {
+      if (game === 'arena') {
+        rules = {size: Number(value('arena-size')), bots: Number(value('arena-bots')),
+          speed: Number(value('arena-speed')), warning: checked('arena-warning')};
+      } else if (game === 'shadow') {
+        rules = {delay: Number(value('shadow-delay')), shadowCount: Number(value('shadow-count')),
+          obstacles: checked('shadow-obstacles'), laser: checked('shadow-laser'), zones: checked('shadow-zones')};
+      } else {
+        rules = {speed: Number(value('trust-speed')), frequency: value('trust-frequency'),
+          fake: checked('trust-fake'), reverse: checked('trust-reverse'),
+          swap: checked('trust-swap'), illusion: checked('trust-illusion')};
+      }
+    }
+    return {game, mode, variant, difficulty, rules, preferences: {skill}};
+  }
+
+  function showFriendLobby(lobby) {
+    const labels = {normal: 'Classic', reverse: 'Umkehrmodus', time30: '30 s',
+      time60: '60 s', time120: '120 s', rotation: 'Random Rotation'};
+    const ruleLabels = {size: 'Arenagrösse', bots: 'Bots', speed: 'Tempo', warning: 'Vorwarnung',
+      delay: 'Schattenverzögerung', shadowCount: 'Schattenanzahl', obstacles: 'Hindernisse',
+      laser: 'Laser', zones: 'Gefahrenzonen', frequency: 'Häufigkeit', fake: 'Täuschungen',
+      reverse: 'Umkehr', swap: 'Farbwechsel', illusion: 'Täuschungseffekt'};
+    const {variant, difficulty, rules} = lobby.settings;
+    const gameName = [...gameSelect.options].find(option => option.value === lobby.game)?.textContent;
+    const modeName = lobby.mode === 'coop' ? 'CO-OP' : 'VERSUS';
+    const parts = [gameName, modeName, labels[variant] ?? variant, `Schwierigkeit ${difficulty + 1}`];
+    if (rules) {
+      for (const [key, value] of Object.entries(rules)) {
+        const shown = typeof value === 'boolean' ? (value ? 'an' : 'aus') : key === 'delay' ? value + ' s' : value;
+        parts.push(`${ruleLabels[key]} ${shown}`);
+      }
+    }
+    const summary = parts.join(' · ');
+    if (lobbyRules.textContent !== summary) lobbyRules.textContent = summary;
+    lobbyRules.hidden = false;
+    const message = `Freundeslobby · ${lobby.players.length} / ${lobby.maxPlayers} Spieler`;
+    if (status.textContent !== message) status.textContent = message;
+    createInvite.hidden = lobby.viewerId !== lobby.hostId || lobby.status !== 'waiting';
+  }
+
+  function watchFriendLobby(member, current, initial) {
+    friendLobby = member;
     let timer;
     async function poll() {
       try {
         const lobby = await member.snapshot();
         if (current !== generation) return;
-        status.textContent = `Freundeslobby · ${lobby.players.length} / ${lobby.maxPlayers} Spieler`;
+        showFriendLobby(lobby);
       } catch {
         if (current !== generation) return;
         status.textContent = 'Verbindung zur Freundeslobby unterbrochen – Wiederverbindung …';
@@ -170,8 +235,66 @@
       if (current === generation) timer = setTimeout(poll, 1500);
     }
     authorityStop = () => clearTimeout(timer);
-    poll();
+    if (initial) {
+      showFriendLobby(initial);
+      timer = setTimeout(poll, 1500);
+    } else poll();
   }
+
+  createFriend.addEventListener('click', async () => {
+    const settings = selectedFriendSettings();
+    if (settings.rules) {
+      for (const input of panel.querySelectorAll(`[data-settings="${settings.game}"] input[type="number"]`)) {
+        if (!input.reportValidity()) return;
+      }
+    }
+    close();
+    join.hidden = peerSettings.hidden = true;
+    status.textContent = 'Freundeslobby wird erstellt …';
+    const current = generation;
+    try {
+      const {member, lobby} = await authority.createFriendLobby({base: trustedOrigins[0], settings}, {trustedOrigins});
+      if (current === generation) watchFriendLobby(member, current, lobby);
+    } catch (error) {
+      if (current !== generation) return;
+      join.hidden = peerSettings.hidden = false;
+      status.textContent = error.status === 400 ? 'Spielregeln oder Fähigkeit sind ungültig' : 'Freundeslobby konnte nicht erstellt werden';
+      createFriend.focus();
+    }
+  });
+
+  createInvite.addEventListener('click', async () => {
+    if (!friendLobby) return;
+    const current = generation;
+    createInvite.disabled = true;
+    inviteStatus.hidden = true;
+    try {
+      const url = await friendLobby.invite(location.href);
+      if (current !== generation) return;
+      link.value = url;
+      link.hidden = copyInvite.hidden = false;
+    } catch {
+      if (current !== generation) return;
+      inviteStatus.textContent = 'Einladungslink konnte nicht erstellt werden';
+      inviteStatus.hidden = false;
+    } finally {
+      if (current === generation) createInvite.disabled = false;
+    }
+  });
+
+  copyInvite.addEventListener('click', async () => {
+    const current = generation;
+    try {
+      await navigator.clipboard.writeText(link.value);
+      if (current !== generation) return;
+      inviteStatus.textContent = 'Einladungslink kopiert';
+    } catch {
+      if (current !== generation) return;
+      link.select();
+      inviteStatus.textContent = 'Einladungslink zum Kopieren ausgewählt';
+    }
+    inviteStatus.hidden = false;
+  });
 
   function connectAuthority(invite) {
     showLobby();
