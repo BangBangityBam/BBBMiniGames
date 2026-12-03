@@ -1785,7 +1785,7 @@ function skinUI() {
         (v, i) => `<option value=${i} ${previewIndex === i ? 'selected' : ''}>${esc(v)}</option>`
       )
       .join('');
-  return `<label>${t(10)} <select onchange="changePreview(this.value)">${['solid', 'preset', 'custom'].map((v, i) => `<option value=${v} ${previewType === v ? 'selected' : ''}>${ui(4 + i)}</option>`).join('')}</select></label>${!custom && !preset ? `<input type=color value="${previewColor}" onchange="previewColor=this.value;show('characters')">` : preset ? presetGridUI() : `<select onchange="previewIndex=+this.value;show('characters')"><option value=-1 ${!d ? 'selected' : ''}>—</option>${opts(cfg.designs.map((d) => d.name))}</select><small>${cfg.designs.length}/50</small>`}<div>${ui(9)} <img style="width:64px;height:64px;image-rendering:pixelated" src="${skinImage(d, previewColor)}"></div><button ${isSelected() || (!d && previewType !== 'solid') ? 'disabled' : ''} onclick="activateSkin()">${newLabel(isSelected() ? 3 : 2)}</button><button onclick="openEditor(-1)">${ui(18)} · ${ui(6)}</button>${d ? `<button onclick="openEditor(${preset ? -2 - previewIndex : previewIndex})">${preset ? newLabel(4) : ui(17)}</button><button onclick="duplicateSkin()">${ui(13)}</button><button onclick="shareSkin()">${ui(10)}</button>` : ''}${custom && d ? `<button onclick="if(confirm(ui(14)+'?')){edIndex=previewIndex;deleteDesign()}">${ui(14)}</button>` : ''}<button onclick="document.querySelector('#importSkin').click()">${ui(11)}</button><small>${importFormat26('.pixelrush')}</small><input hidden type=file id=importSkin accept=".pixelrush" onchange="importSkin(this.files[0])">`;
+  return `<label>${t(10)} <select onchange="changePreview(this.value)">${['solid', 'preset', 'custom'].map((v, i) => `<option value=${v} ${previewType === v ? 'selected' : ''}>${ui(4 + i)}</option>`).join('')}</select></label>${!custom && !preset ? `<input type=color value="${previewColor}" onchange="previewColor=this.value;show('characters')">` : preset ? presetGridUI() : `<select onchange="previewIndex=+this.value;show('characters')"><option value=-1 ${!d ? 'selected' : ''}>—</option>${opts(cfg.designs.map((d) => d.name))}</select><small>${cfg.designs.length}/50</small>`}<div>${ui(9)} <img alt="" style="width:64px;height:64px;image-rendering:pixelated" src="${skinImage(d, previewColor)}"></div>${avatarAssignmentUI(d)}<button onclick="openEditor(-1)">${ui(18)} · ${ui(6)}</button>${d ? `<button onclick="openEditor(${preset ? -2 - previewIndex : previewIndex})">${preset ? newLabel(4) : ui(17)}</button><button onclick="duplicateSkin()">${ui(13)}</button><button onclick="shareSkin()">${ui(10)}</button>` : ''}${custom && d ? `<button onclick="if(confirm(ui(14)+'?')){edIndex=previewIndex;deleteDesign()}">${ui(14)}</button>` : ''}<button onclick="document.querySelector('#importSkin').click()">${ui(11)}</button><small>${importFormat26('.pixelrush')}</small><input hidden type=file id=importSkin accept=".pixelrush" onchange="importSkin(this.files[0])">`;
 }
 function addSkin(d) {
   if (cfg.designs.length >= 50) {
@@ -11805,22 +11805,29 @@ function chooseSecondAvatar52() {
     show('characters');
   } catch { storageError(); }
 }
-const showSecondAvatar52 = show;
-show = function(p) {
-  showSecondAvatar52(p);
-  if (p !== 'characters') return;
-  const section = document.createElement('section');
-  section.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;max-width:100%';
-  const image = document.createElement('img');
-  image.alt = 'P2'; image.title = window.arcadeUi.translate('Aktiver Charakter P2'); image.style.cssText = 'width:clamp(32px,12vw,72px);aspect-ratio:1;object-fit:contain;image-rendering:pixelated';
-  try { image.src = localStorage.getItem('miniArcade.avatar.1') || skinImage(oldSkin(), cfg.color); } catch { image.hidden = true; }
-  const select = document.createElement('button');
-  select.textContent = window.arcadeUi.translate('Für P2 auswählen');
-  select.disabled = previewType === 'preset' && !allowedPreset(previewIndex);
-  select.onclick = chooseSecondAvatar52;
-  section.append(image, select); screen.append(section);
-};
-if (page === 'characters') show('characters');
+function avatarAssignmentUI(design) {
+  const firstAvatar = skinImage(oldSkin(), cfg.color);
+  let secondAvatar;
+  try { secondAvatar = localStorage.getItem('miniArcade.avatar.1'); } catch {}
+  const canActivate = previewType === 'solid' ||
+    (!!design && (previewType !== 'preset' || allowedPreset(previewIndex)));
+  const firstActive = isSelected();
+  const secondSelection = secondAvatarSelection55();
+  const secondActive = !!secondAvatar && secondSelection?.type === previewType &&
+    (previewType === 'solid'
+      ? secondSelection.color === previewColor
+      : secondSelection.index === previewIndex);
+  return `<div class="avatar-assignments">
+    ${[
+      { player: 'P1', avatar: firstAvatar, active: firstActive, action: 'activateSkin()' },
+      { player: 'P2', avatar: secondAvatar || firstAvatar, active: secondActive, action: 'chooseSecondAvatar52()' }
+    ].map(({ player, avatar, active, action }) => `<div class="avatar-assignment">
+      <img alt="" src="${esc(avatar)}">
+      <button type="button" ${!canActivate || active ? 'disabled' : ''}
+        onclick="${action}">${player} · ${newLabel(active ? 3 : 2)}</button>
+    </div>`).join('')}
+  </div>`;
+}
 
 // Keep existing records intact; filter only their presentation.
 const pixelRecordsShow54 = show;
