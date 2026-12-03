@@ -3,39 +3,6 @@
   const panel = document.getElementById('onlineLobby');
   if (!panel) return;
   const create = panel.querySelector('[data-create]');
-  const createFriend = panel.querySelector('[data-create-friend]');
-  const searchPublic = panel.querySelector('[data-search-public]');
-  const fillFriend = panel.querySelector('[data-fill-friend]');
-  const fillStatus = panel.querySelector('[data-fill-status]');
-  const createInvite = panel.querySelector('[data-create-invite]');
-  const copyInvite = panel.querySelector('[data-copy-invite]');
-  const inviteStatus = panel.querySelector('[data-invite-status]');
-  const lobbyRules = panel.querySelector('[data-lobby-rules]');
-  const lobbySlots = panel.querySelector('[data-lobby-slots]');
-  const readyToggle = panel.querySelector('[data-ready-toggle]');
-  const readyStatus = panel.querySelector('[data-ready-status]');
-  const startFriend = panel.querySelector('[data-start-friend]');
-  const startStatus = panel.querySelector('[data-start-status]');
-  const pixelProfile = panel.querySelector('[data-pixel-profile]');
-  const pixelProfileForm = panel.querySelector('[data-pixel-profile-form]');
-  const pixelProfileSave = panel.querySelector('[data-pixel-profile-save]');
-  const pixelProfileStatus = panel.querySelector('[data-pixel-profile-status]');
-  const arenaProfile = panel.querySelector('[data-arena-profile]');
-  const arenaProfileForm = panel.querySelector('[data-arena-profile-form]');
-  const arenaProfileSave = panel.querySelector('[data-arena-profile-save]');
-  const arenaProfileStatus = panel.querySelector('[data-arena-profile-status]');
-  const shadowProfile = panel.querySelector('[data-shadow-profile]');
-  const shadowProfileForm = panel.querySelector('[data-shadow-profile-form]');
-  const shadowProfileSave = panel.querySelector('[data-shadow-profile-save]');
-  const shadowProfileStatus = panel.querySelector('[data-shadow-profile-status]');
-  const trustProfile = panel.querySelector('[data-trust-profile]');
-  const trustProfileForm = panel.querySelector('[data-trust-profile-form]');
-  const trustProfileSave = panel.querySelector('[data-trust-profile-save]');
-  const trustProfileStatus = panel.querySelector('[data-trust-profile-status]');
-  const editRules = panel.querySelector('[data-edit-rules]');
-  const saveRules = panel.querySelector('[data-save-rules]');
-  const cancelRules = panel.querySelector('[data-cancel-rules]');
-  const rulesStatus = panel.querySelector('[data-rules-status]');
   const link = panel.querySelector('[data-link]');
   const status = panel.querySelector('[data-status]');
   const launcher = document.getElementById('openOnlineLobby');
@@ -55,8 +22,7 @@
     if (!panel.open) panel.showModal();
   }
   launcher.addEventListener('click', showLobby);
-  let authorityStop, authorityClient, friendLobby, rtc, enrollment, resumeTransport, generation=0, match, frame;
-  let lobbyState, savedPixelProfile, savedArenaSkill, savedShadowSkill, savedTrustSkill, rulesRevision = null, lobbyWritePending = false, lobbyWrite = 0;
+  let authorityStop, authorityClient, rtc, enrollment, resumeTransport, generation=0, match, frame;
   const start=panel.querySelector('[data-start]'), mode=panel.querySelector('[data-mode]'), view=panel.querySelector('[data-view]');
   function stopMatch(){movement.hidden=true;controls(false);clearInterval(frame);frame=null;match?.dispose();match=null;if(start)start.disabled=true;if(view)view.textContent='';}
   function setupMatch(){if(match||!start||!window.ArcadeMatch)return;
@@ -119,31 +85,7 @@
   function detachHost(){if(role!=='host'||!match?.isActive())return false;match.disconnect();state='detached';status.textContent='Mitspieler getrennt – Partie läuft weiter';create.disabled=true;return true;}
   function send(message) { channel?.postMessage({...message, from:id}); }
   function close() {
-    authorityStop?.(); authorityStop=null; authorityClient?.disconnect().catch(()=>{}); authorityClient=null; stopMatch(); resumeTransport?.close(); resumeTransport=null; enrollment?.close(); enrollment=null; generation++; rtc?.close(); rtc=null;
-    friendLobby = null;
-    if (rulesRevision !== null && lobbyState) applyRulesToForm(lobbyState);
-    lobbyState = null;
-    lobbyWritePending = readyToggle.disabled = saveRules.disabled = cancelRules.disabled = false;
-    finishRulesEdit();
-    editRules.hidden = rulesStatus.hidden = fillFriend.hidden = fillStatus.hidden = true;
-    createFriend.disabled = createInvite.disabled = false;
-    lobbyRules.hidden = createInvite.hidden = copyInvite.hidden = inviteStatus.hidden = link.hidden = true;
-    lobbySlots.hidden = readyToggle.hidden = readyStatus.hidden = startFriend.hidden = startStatus.hidden = true;
-    startFriend.disabled = true;
-    pixelProfile.hidden = pixelProfileStatus.hidden = true;
-    arenaProfile.hidden = arenaProfileStatus.hidden = true;
-    shadowProfile.hidden = shadowProfileStatus.hidden = true;
-    trustProfile.hidden = trustProfileStatus.hidden = true;
-    pixelProfile.open = pixelProfileSave.disabled = false;
-    savedPixelProfile = null;
-    arenaProfile.open = arenaProfileSave.disabled = false;
-    savedArenaSkill = null;
-    shadowProfile.open = shadowProfileSave.disabled = false;
-    savedShadowSkill = null;
-    trustProfile.open = trustProfileSave.disabled = false;
-    savedTrustSkill = null;
-    lobbySlots.replaceChildren();
-    link.value = '';
+    authorityStop?.(); authorityStop=null; authorityClient=null; stopMatch(); resumeTransport?.close(); resumeTransport=null; enrollment?.close(); enrollment=null; generation++; rtc?.close(); rtc=null;
     clearInterval(timer); timer=null;
     if (channel) { send({type:'leave'}); channel.close(); channel = null; }
     guest = null; hostId = null;
@@ -213,518 +155,6 @@
 
   const trustedOrigins = window.AuthorityConfig?.trustedOrigins || Object.freeze([]);
   const authority = window.AuthorityClient;
-  const customFields = {
-    arena: {size:'size', bots:'bots', speed:'speed', warning:'warning'},
-    shadow: {delay:'delay', shadowCount:'count', obstacles:'obstacles', laser:'laser', zones:'zones'},
-    trust: {speed:'speed', frequency:'frequency', fake:'fake', reverse:'reverse', swap:'swap', illusion:'illusion'},
-  };
-  function field(name) {
-    return panel.querySelector(`[data-${name}]`);
-  }
-
-  function selectedRules() {
-    const game = gameSelect.value;
-    if (game === 'pixel') {
-      const [mode, variant = 'normal'] = field('mode').value.split(':');
-      return {mode, variant, difficulty: Number(field('difficulty').value), rules: null};
-    }
-    const mode = field(game + '-type').value;
-    const variant = field(game + '-variant').value;
-    const difficulty = Number(field(game + '-difficulty').value);
-    const rules = field(game + '-custom').checked ? Object.fromEntries(
-      Object.entries(customFields[game]).map(([key, name]) => {
-        const control = field(game + '-' + name);
-        if (control.type === 'checkbox') return [key, control.checked];
-        return [key, key === 'frequency' ? control.value : Number(control.value)];
-      })
-    ) : null;
-    return {mode, variant, difficulty, rules};
-  }
-
-  function validRuleFields(game, rules) {
-    return !rules || [...panel.querySelectorAll(`[data-settings="${game}"] input[type="number"]`)]
-      .every(input => input.reportValidity());
-  }
-
-  function finishRulesEdit() {
-    if (rulesRevision !== null) peerSettings.hidden = true;
-    rulesRevision = null;
-    peerSettings.removeAttribute('data-editing-rules');
-    saveRules.hidden = cancelRules.hidden = true;
-  }
-
-  function showFriendLobby(lobby) {
-    lobbyState = lobby;
-    if (lobby.status !== 'waiting') finishRulesEdit();
-    const labels = {normal: 'Classic', reverse: 'Umkehrmodus', time30: '30 s',
-      time60: '60 s', time120: '120 s', rotation: 'Random Rotation'};
-    const ruleLabels = {size: 'Arenagrösse', bots: 'Bots', speed: 'Tempo', warning: 'Vorwarnung',
-      delay: 'Schattenverzögerung', shadowCount: 'Schattenanzahl', obstacles: 'Hindernisse',
-      laser: 'Laser', zones: 'Gefahrenzonen', frequency: 'Häufigkeit', fake: 'Täuschungen',
-      reverse: 'Umkehr', swap: 'Farbwechsel', illusion: 'Täuschungseffekt'};
-    const {variant, difficulty, rules} = lobby.settings;
-    const gameName = [...gameSelect.options].find(option => option.value === lobby.game)?.textContent;
-    const modeName = lobby.mode === 'coop' ? 'CO-OP' : 'VERSUS';
-    const parts = [gameName, modeName, labels[variant] ?? variant, `Schwierigkeit ${difficulty + 1}`];
-    if (rules) {
-      for (const [key, value] of Object.entries(rules)) {
-        const shown = typeof value === 'boolean' ? (value ? 'an' : 'aus') : key === 'delay' ? value + ' s' : value;
-        parts.push(`${ruleLabels[key]} ${shown}`);
-      }
-    }
-    const summary = parts.join(' · ');
-    if (lobbyRules.textContent !== summary) lobbyRules.textContent = summary;
-    lobbyRules.hidden = false;
-    const title = lobby.visibility === 'public' ? 'Öffentliche Lobby' : 'Freundeslobby';
-    const filling = lobby.filling && lobby.players.length < lobby.maxPlayers ? ' · Öffentliche Suche läuft' : '';
-    const message = `${title} · ${lobby.players.length} / ${lobby.maxPlayers} Spieler${filling}`;
-    if (status.textContent !== message) status.textContent = message;
-    const playersBySlot = new Map(lobby.players.map(player => [player.slot, player]));
-    const slots = Array.from({length: lobby.maxPlayers}, (_, slot) => {
-      const player = playersBySlot.get(slot);
-      let label = 'Frei';
-      if (player) {
-        label = player.id === lobby.hostId ? 'Host' : 'Belegt';
-        if (player.id === lobby.viewerId) label += ' (du)';
-        label += player.ready ? ' · Bereit' : ' · Nicht bereit';
-        if (!player.connected) label += ' · Getrennt';
-      }
-      return `Platz ${slot + 1} · ${label}`;
-    });
-    const displayed = [...lobbySlots.children];
-    if (slots.length !== displayed.length || slots.some((label, i) => label !== displayed[i].textContent)) {
-      lobbySlots.replaceChildren(...slots.map(label => {
-        const item = document.createElement('li');
-        item.textContent = label;
-        return item;
-      }));
-    }
-    lobbySlots.hidden = false;
-    const own = lobby.players.find(player => player.id === lobby.viewerId);
-    pixelProfile.hidden = lobby.game !== 'pixel' || !own || lobby.status !== 'waiting' || rulesRevision !== null;
-    if (!pixelProfile.hidden) {
-      const {skill = 'none', vision = 0, color = own.slot ? '#f6c65b' : '#55e5e5'} = lobby.preferences;
-      const profile = JSON.stringify([skill, vision, color]);
-      if (profile !== savedPixelProfile) {
-        field('pixel-profile-skill').value = skill;
-        field('pixel-profile-vision').value = String(vision);
-        field('pixel-profile-color').value = color;
-        savedPixelProfile = profile;
-      }
-    }
-    arenaProfile.hidden = lobby.game !== 'arena' || !own || lobby.status !== 'waiting' || rulesRevision !== null;
-    if (!arenaProfile.hidden) {
-      const select = field('arena-profile-skill');
-      const endless = lobby.settings.variant === 'Endless';
-      select.options.namedItem('arena-swap')?.toggleAttribute('disabled', endless);
-      let skill = lobby.preferences.skill ?? (own.slot === 1 ? 'jump' : own.slot === 0 ? 'safeZone' : 'none');
-      if (endless && skill === 'swapEnemy') skill = 'none';
-      if (skill !== savedArenaSkill || (endless && select.value === 'swapEnemy')) select.value = skill;
-      savedArenaSkill = skill;
-    }
-    shadowProfile.hidden = lobby.game !== 'shadow' || !own || lobby.status !== 'waiting' || rulesRevision !== null;
-    if (!shadowProfile.hidden) {
-      const skill = lobby.preferences.skill ?? 'none';
-      if (skill !== savedShadowSkill) field('shadow-profile-skill').value = skill;
-      savedShadowSkill = skill;
-    }
-    trustProfile.hidden = lobby.game !== 'trust' || lobby.mode !== 'versus' || !own || lobby.status !== 'waiting' || rulesRevision !== null;
-    if (!trustProfile.hidden) {
-      const skill = lobby.preferences.skill ?? 'focus';
-      if (skill !== savedTrustSkill) field('trust-profile-skill').value = skill;
-      savedTrustSkill = skill;
-    }
-    readyToggle.hidden = !own || lobby.status !== 'waiting' || rulesRevision !== null;
-    const readyLabel = own?.ready ? 'Nicht mehr bereit' : 'Bereit melden';
-    if (readyToggle.textContent !== readyLabel) readyToggle.textContent = readyLabel;
-    const hostWaiting = lobby.viewerId === lobby.hostId && lobby.status === 'waiting';
-    createInvite.hidden = !hostWaiting || lobby.visibility === 'public';
-    editRules.hidden = createInvite.hidden || lobby.filling || rulesRevision !== null;
-    fillFriend.hidden = !hostWaiting || lobby.visibility === 'public' || rulesRevision !== null
-      || (!lobby.filling && lobby.players.length >= lobby.maxPlayers);
-    const fillLabel = lobby.filling ? 'Öffentliche Suche abbrechen' : 'Freie Plätze öffentlich auffüllen';
-    if (fillFriend.textContent !== fillLabel) fillFriend.textContent = fillLabel;
-    const startLabel = isEarlyStart(lobby) ? `Jetzt mit ${lobby.players.length} Spielern starten` : 'Spiel starten';
-    if (startFriend.textContent !== startLabel) startFriend.textContent = startLabel;
-    fillFriend.disabled = lobbyWritePending;
-    startFriend.hidden = !hostWaiting || rulesRevision !== null;
-    startFriend.disabled = lobbyWritePending || !canStartFriend(lobby);
-  }
-
-  function isEarlyStart(lobby) {
-    return lobby.filling && lobby.players.length < lobby.maxPlayers;
-  }
-
-  function canStartFriend(lobby) {
-    return !!lobby && lobby.viewerId === lobby.hostId && lobby.status === 'waiting'
-      && lobby.players.length >= lobby.minPlayers && lobby.players.length <= lobby.maxPlayers
-      && lobby.players.every(player => player.connected && player.ready);
-  }
-
-  function showOrAttachFriendLobby(member, lobby, current) {
-    if (lobby.status !== 'started' || !lobby.matchId) {
-      showFriendLobby(lobby);
-      return false;
-    }
-    const matchClient = member.match(lobby.matchId);
-    authorityStop?.();
-    finishRulesEdit();
-    lobbyRules.hidden = lobbySlots.hidden = readyToggle.hidden = readyStatus.hidden = editRules.hidden = rulesStatus.hidden = true;
-    createInvite.hidden = copyInvite.hidden = inviteStatus.hidden = link.hidden = startFriend.hidden = startStatus.hidden = fillFriend.hidden = fillStatus.hidden = true;
-    pixelProfile.hidden = pixelProfileStatus.hidden = true;
-    arenaProfile.hidden = arenaProfileStatus.hidden = true;
-    shadowProfile.hidden = shadowProfileStatus.hidden = true;
-    trustProfile.hidden = trustProfileStatus.hidden = true;
-    link.value = '';
-    watchAuthorityMatch(matchClient, current);
-    return true;
-  }
-
-  function endAuthoritySession(message) {
-    close();
-    join.hidden = peerSettings.hidden = false;
-    status.textContent = message;
-  }
-
-  function watchFriendLobby(member, current, initial) {
-    friendLobby = member;
-    let timer;
-    async function poll() {
-      const request = lobbyWrite;
-      try {
-        const lobby = await member.snapshot();
-        if (current !== generation) return;
-        if (request === lobbyWrite && !lobbyWritePending) {
-          readyToggle.disabled = false;
-          if (showOrAttachFriendLobby(member, lobby, current)) return;
-        }
-      } catch (error) {
-        if (current !== generation) return;
-        if (request === lobbyWrite && !lobbyWritePending) {
-          if (error.status === 401) {
-            endAuthoritySession(lobbyState?.visibility === 'public' ? 'Öffentliche Lobby nicht mehr verfügbar' : 'Freundeslobby nicht mehr verfügbar');
-            return;
-          }
-          startFriend.disabled = readyToggle.disabled = true;
-          status.textContent = lobbyState?.visibility === 'public'
-            ? 'Verbindung zur öffentlichen Lobby unterbrochen – Wiederverbindung …'
-            : 'Verbindung zur Freundeslobby unterbrochen – Wiederverbindung …';
-        }
-      }
-      if (current === generation) timer = setTimeout(poll, 1500);
-    }
-    authorityStop = () => clearTimeout(timer);
-    if (initial) {
-      if (!showOrAttachFriendLobby(member, initial, current)) timer = setTimeout(poll, 1500);
-    } else poll();
-  }
-
-  readyToggle.addEventListener('click', async () => {
-    if (!friendLobby || !lobbyState || lobbyWritePending || lobbyState.status !== 'waiting') return;
-    const own = lobbyState.players.find(player => player.id === lobbyState.viewerId);
-    if (!own) return;
-    const current = generation;
-    lobbyWrite++;
-    lobbyWritePending = readyToggle.disabled = true;
-    readyStatus.hidden = true;
-    try {
-      const lobby = await friendLobby.setReady(!own.ready, lobbyState.settingsRevision);
-      if (current === generation) showFriendLobby(lobby);
-    } catch (error) {
-      if (current !== generation) return;
-      readyStatus.textContent = error.status === 409
-        ? 'Lobby-Stand geändert. Bitte erneut versuchen.'
-        : 'Ready-Status konnte nicht bestätigt werden';
-      readyStatus.hidden = false;
-    } finally {
-      if (current === generation) {
-        lobbyWrite++;
-        lobbyWritePending = readyToggle.disabled = false;
-        startFriend.disabled = startFriend.hidden || !canStartFriend(lobbyState);
-      }
-    }
-  });
-
-  startFriend.addEventListener('click', async () => {
-    if (!friendLobby || startFriend.disabled || lobbyWritePending || rulesRevision !== null || !canStartFriend(lobbyState)) return;
-    const current = generation;
-    const member = friendLobby;
-    lobbyWrite++;
-    lobbyWritePending = startFriend.disabled = true;
-    startStatus.hidden = true;
-    try {
-      const expectedPlayers = isEarlyStart(lobbyState) ? lobbyState.players.length : undefined;
-      const lobby = await member.start(lobbyState.settingsRevision, expectedPlayers);
-      if (current === generation) showOrAttachFriendLobby(member, lobby, current);
-    } catch (error) {
-      if (current !== generation) return;
-      startStatus.textContent = error.status === 422
-        ? 'Die Spielsimulation unterstützt diese Spieleranzahl noch nicht.'
-        : error.status === 409 ? 'Die Lobby ist noch nicht startbereit.' : 'Die Partie konnte nicht gestartet werden.';
-      startStatus.hidden = false;
-    } finally {
-      if (current === generation) {
-        lobbyWrite++;
-        lobbyWritePending = false;
-        startFriend.disabled = startFriend.hidden || !canStartFriend(lobbyState);
-      }
-    }
-  });
-
-  async function saveProfile(profile, save, feedback, preferences) {
-    if (!friendLobby || profile.hidden || lobbyWritePending) return;
-    const current = generation;
-    lobbyWrite++;
-    lobbyWritePending = save.disabled = readyToggle.disabled = startFriend.disabled = true;
-    feedback.hidden = true;
-    try {
-      const lobby = await friendLobby.updatePreferences(preferences, lobbyState.settingsRevision);
-      if (current !== generation) return;
-      showFriendLobby(lobby);
-      feedback.textContent = 'Auswahl gespeichert';
-    } catch {
-      if (current !== generation) return;
-      feedback.textContent = 'Auswahl konnte nicht gespeichert werden';
-    } finally {
-      if (current === generation) {
-        lobbyWrite++;
-        lobbyWritePending = save.disabled = readyToggle.disabled = false;
-        startFriend.disabled = startFriend.hidden || !canStartFriend(lobbyState);
-        feedback.hidden = false;
-      }
-    }
-  }
-
-  pixelProfileForm.addEventListener('submit', event => {
-    event.preventDefault();
-    void saveProfile(pixelProfile, pixelProfileSave, pixelProfileStatus, {
-      skill: field('pixel-profile-skill').value,
-      vision: Number(field('pixel-profile-vision').value),
-      color: field('pixel-profile-color').value,
-    });
-  });
-
-  arenaProfileForm.addEventListener('submit', event => {
-    event.preventDefault();
-    void saveProfile(arenaProfile, arenaProfileSave, arenaProfileStatus, {
-      skill: field('arena-profile-skill').value,
-    });
-  });
-
-  shadowProfileForm.addEventListener('submit', event => {
-    event.preventDefault();
-    void saveProfile(shadowProfile, shadowProfileSave, shadowProfileStatus, {
-      skill: field('shadow-profile-skill').value,
-    });
-  });
-
-  trustProfileForm.addEventListener('submit', event => {
-    event.preventDefault();
-    void saveProfile(trustProfile, trustProfileSave, trustProfileStatus, {
-      skill: field('trust-profile-skill').value,
-    });
-  });
-
-  function applyRulesToForm({game, mode, settings}) {
-    gameSelect.value = game;
-    showSettings();
-    const {variant, difficulty, rules} = settings;
-    if (game === 'pixel') {
-      field('mode').value = variant === 'normal' ? mode : mode + ':' + variant;
-      field('difficulty').value = String(difficulty);
-    } else {
-      field(game + '-type').value = mode;
-      field(game + '-variant').value = variant;
-      field(game + '-difficulty').value = String(difficulty);
-      field(game + '-custom').checked = !!rules;
-      if (rules) {
-        for (const [key, name] of Object.entries(customFields[game])) {
-          const control = field(game + '-' + name);
-          if (control.type === 'checkbox') control.checked = rules[key];
-          else control.value = String(rules[key]);
-        }
-      }
-    }
-  }
-
-  editRules.addEventListener('click', () => {
-    if (!lobbyState || lobbyWritePending || rulesRevision !== null) return;
-    const {game, settingsRevision, viewerId, hostId, status: phase} = lobbyState;
-    if (viewerId !== hostId || phase !== 'waiting' || lobbyState.visibility === 'public' || lobbyState.filling) return;
-    applyRulesToForm(lobbyState);
-    rulesRevision = settingsRevision;
-    rulesStatus.hidden = true;
-    peerSettings.setAttribute('data-editing-rules', '');
-    peerSettings.hidden = saveRules.hidden = cancelRules.hidden = false;
-    showFriendLobby(lobbyState);
-    field(game === 'pixel' ? 'mode' : game + '-type').focus();
-  });
-
-  cancelRules.addEventListener('click', () => {
-    if (rulesRevision === null || lobbyWritePending) return;
-    applyRulesToForm(lobbyState);
-    finishRulesEdit();
-    rulesStatus.hidden = true;
-    showFriendLobby(lobbyState);
-    editRules.focus();
-  });
-
-  saveRules.addEventListener('click', async () => {
-    if (!friendLobby || rulesRevision === null || lobbyWritePending) return;
-    const rules = selectedRules();
-    if (!validRuleFields(lobbyState.game, rules.rules)) return;
-    const current = generation;
-    const revision = rulesRevision;
-    lobbyWrite++;
-    lobbyWritePending = saveRules.disabled = cancelRules.disabled = true;
-    rulesStatus.hidden = true;
-    try {
-      const lobby = await friendLobby.updateRules(rules, revision);
-      if (current !== generation) return;
-      finishRulesEdit();
-      showFriendLobby(lobby);
-      rulesStatus.textContent = lobby.settingsRevision === revision
-        ? 'Regeln unverändert'
-        : 'Regeln gespeichert. Alle müssen sich erneut bereit melden.';
-      rulesStatus.hidden = false;
-      editRules.focus();
-    } catch (error) {
-      if (current !== generation) return;
-      rulesStatus.textContent = error.status === 409
-        ? 'Die Lobby wurde geändert. Öffne die Regeln erneut.'
-        : error.status === 400 ? 'Spielregeln ungültig' : 'Spielregeln konnten nicht gespeichert werden';
-      rulesStatus.hidden = false;
-    } finally {
-      if (current === generation) {
-        lobbyWrite++;
-        lobbyWritePending = saveRules.disabled = cancelRules.disabled = false;
-        startFriend.disabled = startFriend.hidden || !canStartFriend(lobbyState);
-      }
-    }
-  });
-
-  async function enterLobby(publicSearch) {
-    const game = gameSelect.value;
-    const rules = selectedRules();
-    if (!validRuleFields(game, rules.rules)) return;
-    const preferences = game === 'pixel'
-      ? {skill: field('skill0').value, vision: Number(field('vision0').value), color: field('host-color').value}
-      : {skill: game === 'trust' && rules.mode === 'coop' ? 'focus' : field(game + '-skill0').value};
-    const settings = {game, ...rules, preferences};
-    close();
-    join.hidden = peerSettings.hidden = true;
-    status.textContent = publicSearch ? 'Passende Lobby wird gesucht …' : 'Freundeslobby wird erstellt …';
-    const current = generation;
-    try {
-      const enter = publicSearch ? authority.findPublicLobby : authority.createFriendLobby;
-      const {member, lobby} = await enter({base: trustedOrigins[0], settings}, {trustedOrigins});
-      if (current === generation) watchFriendLobby(member, current, lobby);
-    } catch (error) {
-      if (current !== generation) return;
-      join.hidden = peerSettings.hidden = false;
-      status.textContent = error.status === 400 ? 'Spielregeln oder Fähigkeit sind ungültig' : publicSearch ? 'Öffentliche Suche fehlgeschlagen' : 'Freundeslobby konnte nicht erstellt werden';
-      (publicSearch ? searchPublic : createFriend).focus();
-    }
-  }
-  createFriend.addEventListener('click', () => enterLobby(false));
-  searchPublic.addEventListener('click', () => enterLobby(true));
-
-  fillFriend.addEventListener('click', async () => {
-    if (!friendLobby || fillFriend.hidden || lobbyWritePending) return;
-    const member = friendLobby, current = generation;
-    const open = !lobbyState.filling;
-    lobbyWrite++;
-    lobbyWritePending = fillFriend.disabled = startFriend.disabled = true;
-    fillStatus.hidden = true;
-    try {
-      const lobby = await member.setSeatSearch(lobbyState.settingsRevision, open);
-      if (current === generation) showFriendLobby(lobby);
-    } catch (error) {
-      if (current !== generation) return;
-      fillStatus.textContent = error.status === 409
-        ? 'Lobby-Stand geändert. Bitte erneut versuchen.'
-        : open ? 'Öffentliche Suche konnte nicht gestartet werden.' : 'Öffentliche Suche konnte nicht abgebrochen werden.';
-      fillStatus.hidden = false;
-    } finally {
-      if (current === generation) {
-        lobbyWrite++;
-        lobbyWritePending = fillFriend.disabled = false;
-        startFriend.disabled = startFriend.hidden || !canStartFriend(lobbyState);
-      }
-    }
-  });
-
-  createInvite.addEventListener('click', async () => {
-    if (!friendLobby) return;
-    const current = generation;
-    createInvite.disabled = true;
-    inviteStatus.hidden = true;
-    try {
-      const url = await friendLobby.invite(location.href);
-      if (current !== generation) return;
-      link.value = url;
-      link.hidden = copyInvite.hidden = false;
-    } catch {
-      if (current !== generation) return;
-      inviteStatus.textContent = 'Einladungslink konnte nicht erstellt werden';
-      inviteStatus.hidden = false;
-    } finally {
-      if (current === generation) createInvite.disabled = false;
-    }
-  });
-
-  copyInvite.addEventListener('click', async () => {
-    const current = generation;
-    try {
-      await navigator.clipboard.writeText(link.value);
-      if (current !== generation) return;
-      inviteStatus.textContent = 'Einladungslink kopiert';
-    } catch {
-      if (current !== generation) return;
-      link.select();
-      inviteStatus.textContent = 'Einladungslink zum Kopieren ausgewählt';
-    }
-    inviteStatus.hidden = false;
-  });
-
-  function watchAuthorityMatch(client, current) {
-    authorityClient = client;
-    status.textContent = 'Server-Verbindung wird aufgebaut …';
-    authorityStop = client.watch({
-      onSnapshot(s) {
-        if (current !== generation) return;
-        movement.hidden = false;
-        status.textContent = s.ended ? 'Server-Partie beendet'
-          : s.waitingForPlayers ? 'Warte auf die Verbindung der Mitspieler …' : 'Server-Partie verbunden';
-        arena = ['arena', 'shadow', 'trust'].includes(s.game);
-        const i = s.viewer, own = s.board ?? (arena ? s.players?.[i] : s.boards?.[i]);
-        controls(Number.isInteger(i) && !!own?.alive && !s.waitingForPlayers && !s.ended && !(s.count > 0) && !(s.rotationLeft > 0));
-        if (skillButton) {
-          const a = s.game === 'arena' ? s.abilities?.[i] : own;
-          skillButton.hidden = !a?.skill || a.skill === 'none';
-          const focusNeedsHazards = s.game === 'trust' && a?.skill === 'focus' && s.board?.hazards?.length === 0;
-          skillButton.disabled = !playable || focusNeedsHazards || !!a?.armed || !!a?.used || (a?.cooldown || 0) > 0 || (a?.readyAt || 0) > (s.clock || 0);
-          skillButton.textContent = a?.skill || '';
-        }
-        if (pullButton) {
-          pullButton.hidden = s.game !== 'arena' || s.type !== 'coop';
-          pullButton.disabled = !playable || pullButton.hidden || !!s.pull || s.pullReady?.[i] > s.clock;
-        }
-        const renderer = s.game === 'trust' ? window.TrustView : s.game === 'shadow' ? window.ShadowView : s.game === 'arena' ? window.ArenaView : window.PixelView;
-        const svg = renderer?.render(s);
-        if (svg) view.replaceChildren(svg);
-        else view.textContent = renderer?.summary(s) || '';
-      },
-      onError() {
-        if (current !== generation) return;
-        controls(false);
-        status.textContent = 'Server-Verbindung unterbrochen – Wiederverbindung …';
-      },
-      onUnavailable() {
-        if (current === generation) endAuthoritySession('Server-Partie nicht mehr verfügbar');
-      }
-    });
-  }
 
   function connectAuthority(invite) {
     showLobby();
@@ -735,11 +165,37 @@
     const current = generation;
     authority.redeemWithRetry(invite, {trustedOrigins}).then(client => {
       if (current !== generation) return;
-      if (invite.lobbyId) {
-        watchFriendLobby(client, current);
-        return;
-      }
-      watchAuthorityMatch(client, current);
+      authorityClient = client;
+      status.textContent = 'Server-Verbindung wird aufgebaut …';
+      authorityStop = client.watch({
+        onSnapshot(s) {
+          if (current !== generation) return;
+          movement.hidden = false;
+          status.textContent = s.ended ? 'Server-Partie beendet' : 'Server-Partie verbunden';
+          arena = ['arena', 'shadow', 'trust'].includes(s.game);
+          const i = s.viewer, own = (arena ? s.players : s.boards)?.[i];
+          controls([0, 1].includes(i) && !!own?.alive && !s.ended && !(s.count > 0) && !(s.rotationLeft > 0));
+          if (skillButton) {
+            const a = s.game === 'arena' ? s.abilities?.[i] : own;
+            skillButton.hidden = !a?.skill || a.skill === 'none';
+            skillButton.disabled = !playable || !!a?.armed || !!a?.used || (a?.cooldown || 0) > 0 || (a?.readyAt || 0) > (s.clock || 0);
+            skillButton.textContent = a?.skill || '';
+          }
+          if (pullButton) {
+            pullButton.hidden = s.game !== 'arena' || s.type !== 'coop';
+            pullButton.disabled = !playable || pullButton.hidden || s.pullReady?.[i] > s.clock;
+          }
+          const renderer = s.game === 'trust' ? window.TrustView : s.game === 'shadow' ? window.ShadowView : s.game === 'arena' ? window.ArenaView : window.PixelView;
+          const svg = renderer?.render(s);
+          if (svg) view.replaceChildren(svg);
+          else view.textContent = renderer?.summary(s) || '';
+        },
+        onError() {
+          if (current !== generation) return;
+          controls(false);
+          status.textContent = 'Server-Verbindung unterbrochen – Wiederverbindung …';
+        }
+      });
     }).catch(() => {
       if (current !== generation) return;
       join.hidden = false;
