@@ -504,26 +504,16 @@
     });
   });
 
-  arenaProfileForm.addEventListener('submit', event => {
-    event.preventDefault();
-    void saveProfile(arenaProfile, arenaProfileSave, arenaProfileStatus, {
-      skill: field('arena-profile-skill').value,
+  for (const [game, form, profile, save, feedback] of [
+    ['arena', arenaProfileForm, arenaProfile, arenaProfileSave, arenaProfileStatus],
+    ['shadow', shadowProfileForm, shadowProfile, shadowProfileSave, shadowProfileStatus],
+    ['trust', trustProfileForm, trustProfile, trustProfileSave, trustProfileStatus],
+  ]) {
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      void saveProfile(profile, save, feedback, { skill: field(game + '-profile-skill').value });
     });
-  });
-
-  shadowProfileForm.addEventListener('submit', event => {
-    event.preventDefault();
-    void saveProfile(shadowProfile, shadowProfileSave, shadowProfileStatus, {
-      skill: field('shadow-profile-skill').value,
-    });
-  });
-
-  trustProfileForm.addEventListener('submit', event => {
-    event.preventDefault();
-    void saveProfile(trustProfile, trustProfileSave, trustProfileStatus, {
-      skill: field('trust-profile-skill').value,
-    });
-  });
+  }
 
   function applyRulesToForm({game, mode, settings}) {
     gameSelect.value = game;
