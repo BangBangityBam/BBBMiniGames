@@ -1,10 +1,10 @@
-const VERSION = '2.3.70';
+const VERSION = '2.3.71';
 const scope = new URL(self.registration.scope);
 const prefix = 'mini-arcade-v1:' + scope.pathname + ':';
 const CACHE = prefix + VERSION;
 const DIGESTS = {
-  "./arcade-appearance.css?v=2.3.70": "e4e2d19898611c2c6cd92b9dbe81bc875d5f60b8117156cbb56676c32e5b5fb2",
-  "./arcade-appearance.js?v=2.3.70": "d864dd304c789cb04461e9eebd4119eae6869d07ee36cfb000d10d42d54da368",
+  "./arcade-appearance.css?v=2.3.71": "e4e2d19898611c2c6cd92b9dbe81bc875d5f60b8117156cbb56676c32e5b5fb2",
+  "./arcade-appearance.js?v=2.3.71": "d864dd304c789cb04461e9eebd4119eae6869d07ee36cfb000d10d42d54da368",
   "./authority-config.js": "a2f816e0dc936c904a0a45325e7411d5977aaf45233d5c3c78794ece9d79a8e0",
   "./authority-client.js": "7f9c71d39726f12df1ed9815e446d6b73b70272ac10b1597e800f0cbc5b5d1f3",
   "./trust-view.js": "7e0feeab0cd063eb21a9df6551613e48bd82c9601aa4484312abdbff916e340b",
@@ -18,21 +18,21 @@ const DIGESTS = {
   "./pixel-online.js": "c7b2dbaa7b083ead96a371d0235ea4223b56e963e63d50e14c2be1bfe8656f15",
   "./online.js": "7fb9086d057f0ac3c3c73cc01220b31fdbf3b06fc28d10a01f647e6b31238eff",
   "./rtc-online.js": "dac96fc67453125fb25024032cd1bded6ec90430b573b0c204b1522facf2cec4",
-  "./lobby.js": "5538578e95ff03ef7c98e79edc20db2c71a0204772c94e4dd5a716ce39df16bc",
+  "./lobby.js": "aeec758fcbbb6a945976f46615e44abd451a11aaea8c9c627307a0879e819038",
 
-  "./index.html": "435bbf80548db3adcecf72d80e69a6ec31a5f79afc91ba553aac2be077ccc661",
-  "./pixel-rush.html": "cfb886f020c3620f7fc21b258f8e0ffa7aedc72d4039f6dd80f4b217619a7034",
-  "./characters.html": "3b5cc423e7d9b06204330ef8cfac019ae9c6a7ae3b7527790cd8c91c0f89019b",
-  "./repair.html": "c6f18330a1463a97c2749b9ec7cc45a841bd7f92a77e334a62d56c52f35166b0",
+  "./index.html": "30454c85d3c585c515e0fcde9b83e084bd2a8d4980c3219d61c6c2b0e10903d9",
+  "./pixel-rush.html": "9320a2e1292660ba370a69f7b1ba50c3df30c4cdca8b37e675dd87e0d4116c95",
+  "./characters.html": "03fedd31cd9cabbbefaa24bd22aaf4da003a2ffef02779a86306c0d18202f17c",
+  "./repair.html": "fe74772456ffe575d436a15aa85113ad8ac55e0ceabb5a8d80255cfa0f8eb35a",
   "./pixel-rush-menu.webp": "08f942bb4e15c5cc3030fc0eda5978484d832a747298586ddc271da984aebec1",
   "./manifest.json": "273040fbbe9d504e98cf75e7b57c49d14a72e26f763617ae62402cb1538d1c2f",
   "./icon-192.png": "e9a5d552266a64db0c75beddcbb83b1344394170ef84cd5257e9d7349493e4d4",
   "./icon-512.png": "80dbdba41e4aa91bee83986037ccebf83367533def6bdd0e34db63c6bb043957",
-  "./pixel-rush.css?v=2.3.70": "b1ad9f1440fc400b7ceec77a240b765cde37a376bd195664e9d3a99134b9dded",
-  "./arcade.js?v=2.3.70": "8bec3a3237cccffbfd5cfda7232339588263d8d4d78dc2dca788cbf936391ca6",
-  "./arcade-preferences.js?v=2.3.70": "7647e025c1fd664359280b382baec60c7ef8e43ced4555b21c9576fd36bff87a",
-  "./startup37.js?v=2.3.70": "aa3071edbea19e5d830c8d6b3b1b930cf77802f95252869abf8d40f841d52f65",
-  "./game.js?v=2.3.70": "8159a31e898136bdb400e9c87bce2167b419410da7ffc5216b8075a98b748a25"
+  "./pixel-rush.css?v=2.3.71": "b1ad9f1440fc400b7ceec77a240b765cde37a376bd195664e9d3a99134b9dded",
+  "./arcade.js?v=2.3.71": "68668164454de07c1892a09a0154c0ae9dca5d7ad4fe844a040ea21d6a9fa96a",
+  "./arcade-preferences.js?v=2.3.71": "7647e025c1fd664359280b382baec60c7ef8e43ced4555b21c9576fd36bff87a",
+  "./startup37.js?v=2.3.71": "497d929b2da25d4a42c10cc8d201f840ee328ed1671b9c134f36c2e84c3020f7",
+  "./game.js?v=2.3.71": "74a9ffd272a33059d419269947aed06019589b7a4fe33ca0d138da6a15e88386"
 };
 const urlFor = (path) => new URL(path, scope).href;
 const assets = new Map(Object.entries(DIGESTS).map(([path, digest]) => [urlFor(path), digest]));

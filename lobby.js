@@ -13,6 +13,11 @@
   const copyInvite = panel.querySelector('[data-copy-invite]');
   const inviteStatus = panel.querySelector('[data-invite-status]');
   const lobbyRules = panel.querySelector('[data-lobby-rules]');
+  const lobbyGame = panel.querySelector('[data-lobby-game]');
+  const lobbyMode = panel.querySelector('[data-lobby-mode]');
+  const lobbyCustom = panel.querySelector('[data-lobby-custom]');
+  const lobbyCustomList = panel.querySelector('[data-lobby-custom-list]');
+  const lobbyHostOptions = panel.querySelector('[data-lobby-host-options]');
   const lobbySlots = panel.querySelector('[data-lobby-slots]');
   const readyToggle = panel.querySelector('[data-ready-toggle]');
   const readyStatus = panel.querySelector('[data-ready-status]');
@@ -203,6 +208,8 @@
       profile.saved = null;
     }
     lobbySlots.replaceChildren();
+    lobbyCustom.open = lobbyHostOptions.open = false;
+    lobbyHostOptions.hidden = true;
     link.value = '';
     clearInterval(timer); timer=null;
     if (channel) { send({type:'leave'}); channel.close(); channel = null; }
@@ -342,42 +349,51 @@
     const {variant, difficulty, rules} = lobby.settings;
     const gameName = [...gameSelect.options].find(option => option.value === lobby.game)?.textContent;
     const modeName = lobby.mode === 'coop' ? 'CO-OP' : 'VERSUS';
-    const parts = [gameName, modeName, labels[variant] ?? variant, `Schwierigkeit ${difficulty + 1}`];
-    if (rules) {
-      for (const [key, value] of Object.entries(rules)) {
-        const {label = key, unit = ''} = customRules[lobby.game]?.[key] ?? {};
-        const shown = typeof value === 'boolean' ? (value ? 'an' : 'aus') : value + unit;
-        parts.push(`${label} ${shown}`);
-      }
+    if (lobbyGame.textContent !== gameName) lobbyGame.textContent = gameName;
+    const summary = [modeName, labels[variant] ?? variant, `Schwierigkeit ${difficulty + 1}`].join(' · ');
+    if (lobbyMode.textContent !== summary) lobbyMode.textContent = summary;
+    lobbyCustom.hidden = !rules;
+    const ruleEntries = Object.entries(rules ?? {}).flatMap(([key, value]) => {
+      const {label = key, unit = ''} = customRules[lobby.game]?.[key] ?? {};
+      return [label, typeof value === 'boolean' ? (value ? 'an' : 'aus') : value + unit];
+    });
+    const ruleNodes = [...lobbyCustomList.children];
+    if (ruleNodes.length !== ruleEntries.length || ruleEntries.some((text, i) => text !== ruleNodes[i].textContent)) {
+      lobbyCustomList.replaceChildren(...ruleEntries.map((text, index) => {
+        const entry = document.createElement(index % 2 ? 'dd' : 'dt');
+        entry.textContent = text;
+        return entry;
+      }));
     }
-    const summary = parts.join(' · ');
-    if (lobbyRules.textContent !== summary) lobbyRules.textContent = summary;
     lobbyRules.hidden = false;
     const title = lobby.visibility === 'public' ? 'Öffentliche Lobby' : 'Freundeslobby';
     const filling = lobby.filling && lobby.players.length < lobby.maxPlayers ? ' · Öffentliche Suche läuft' : '';
-    const message = `${title} · ${lobby.players.length} / ${lobby.maxPlayers} Spieler${filling}`;
+    const message = `${title} · ${lobby.players.length}/${lobby.maxPlayers} Spieler${filling}`;
     if (status.textContent !== message) status.textContent = message;
-    const playersBySlot = new Map(lobby.players.map(player => [player.slot, player]));
-    const slots = Array.from({length: lobby.maxPlayers}, (_, slot) => {
-      const player = playersBySlot.get(slot);
-      let label = 'Frei';
-      if (player) {
-        label = player.id === lobby.hostId ? 'Host' : 'Belegt';
-        if (player.id === lobby.viewerId) label += ' (du)';
-        label += player.ready ? ' · Bereit' : ' · Nicht bereit';
-        if (!player.connected) label += ' · Getrennt';
-      }
-      return `Platz ${slot + 1} · ${label}`;
+    const slots = [...lobby.players].sort((a, b) => a.slot - b.slot).map(player => {
+      const role = player.id === lobby.hostId ? 'Host' : `Spieler ${player.slot + 1}`;
+      return {
+        name: role + (player.id === lobby.viewerId ? ' (du)' : ''),
+        state: !player.connected ? 'Getrennt' : player.ready ? 'Bereit' : 'Nicht bereit',
+        ready: player.connected && player.ready,
+      };
     });
     const displayed = [...lobbySlots.children];
-    if (slots.length !== displayed.length || slots.some((label, i) => label !== displayed[i].textContent)) {
-      lobbySlots.replaceChildren(...slots.map(label => {
+    if (slots.length !== displayed.length || slots.some(({name, state}, i) =>
+      name !== displayed[i].firstElementChild.textContent || state !== displayed[i].lastElementChild.textContent
+    )) {
+      lobbySlots.replaceChildren(...slots.map(({name, state, ready}) => {
         const item = document.createElement('li');
-        item.textContent = label;
+        const title = document.createElement('strong');
+        const label = document.createElement('small');
+        title.textContent = name;
+        label.textContent = state;
+        item.toggleAttribute('data-ready', ready);
+        item.append(title, label);
         return item;
       }));
     }
-    lobbySlots.hidden = false;
+    lobbySlots.hidden = slots.length === 0;
     const own = lobby.players.find(player => player.id === lobby.viewerId);
     const controlsHidden = !own || lobby.status !== 'waiting' || rulesRevision !== null;
     for (const [game, {section}] of Object.entries(profiles)) {
@@ -414,16 +430,17 @@
       profiles.trust.saved = skill;
     }
     readyToggle.hidden = controlsHidden;
-    const readyLabel = own?.ready ? 'Nicht mehr bereit' : 'Bereit melden';
-    if (readyToggle.textContent !== readyLabel) readyToggle.textContent = readyLabel;
+    const ready = String(!!own?.ready);
+    if (readyToggle.getAttribute('aria-pressed') !== ready) readyToggle.setAttribute('aria-pressed', ready);
     const hostWaiting = lobby.viewerId === lobby.hostId && lobby.status === 'waiting';
     createInvite.hidden = !hostWaiting || lobby.visibility === 'public';
     editRules.hidden = createInvite.hidden || lobby.filling || rulesRevision !== null;
     fillFriend.hidden = !hostWaiting || lobby.visibility === 'public' || rulesRevision !== null
       || (!lobby.filling && lobby.players.length >= lobby.maxPlayers);
+    lobbyHostOptions.hidden = editRules.hidden && fillFriend.hidden;
     const fillLabel = lobby.filling ? 'Öffentliche Suche abbrechen' : 'Freie Plätze öffentlich auffüllen';
     if (fillFriend.textContent !== fillLabel) fillFriend.textContent = fillLabel;
-    const startLabel = isEarlyStart(lobby) ? `Jetzt mit ${lobby.players.length} Spielern starten` : 'Spiel starten';
+    const startLabel = isEarlyStart(lobby) ? `Jetzt mit ${lobby.players.length} Spielern starten` : 'Starten';
     if (startFriend.textContent !== startLabel) startFriend.textContent = startLabel;
     fillFriend.disabled = lobbyWritePending;
     startFriend.hidden = !hostWaiting || rulesRevision !== null;
@@ -449,6 +466,7 @@
     authorityStop?.();
     finishRulesEdit();
     lobbyRules.hidden = lobbySlots.hidden = readyToggle.hidden = readyStatus.hidden = editRules.hidden = rulesStatus.hidden = true;
+    lobbyHostOptions.hidden = true;
     createInvite.hidden = copyInvite.hidden = inviteStatus.hidden = link.hidden = startFriend.hidden = startStatus.hidden = fillFriend.hidden = fillStatus.hidden = true;
     hideProfiles();
     link.value = '';

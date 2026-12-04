@@ -7,7 +7,7 @@
     <link rel="icon" href="icon-192.png" />
     <meta name="theme-color" content="#10131c" />
     <title>Mini Arcade</title>
-    <link rel="stylesheet" href="./arcade-appearance.css?v=2.3.70" integrity="sha256-5OLRmJhhHCxs2SudvoG8h11fYLgRcVbLtWZ2wy5bX7I=" />
+    <link rel="stylesheet" href="./arcade-appearance.css?v=2.3.71" integrity="sha256-5OLRmJhhHCxs2SudvoG8h11fYLgRcVbLtWZ2wy5bX7I=" />
     <style>
       * {
         box-sizing: border-box;
@@ -1286,9 +1286,6 @@
         border-radius: 10px;
         padding-inline: 10px;
       }
-      #onlineLobby [data-join] {
-        margin-top: 8px;
-      }
       #onlineLobby .lobby-disclosure summary {
         min-height: 44px;
         box-sizing: border-box;
@@ -1312,25 +1309,102 @@
         padding-left: 8px;
         border-left: 2px solid #52637e;
       }
+      #onlineLobby .lobby-body {
+        display: grid;
+        align-content: start;
+        gap: 10px;
+      }
+      #onlineLobby .lobby-body p {
+        margin: 0;
+      }
+      #onlineLobby [data-status],
+      #onlineLobby [data-lobby-mode] {
+        font-size: .875rem;
+      }
+      #onlineLobby .lobby-overview {
+        display: grid;
+        gap: 6px;
+        min-width: 0;
+        padding: 12px;
+        text-align: start;
+        border: 1px solid var(--edge, #52637e);
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--bg, #263e5b) 42%, var(--panel, #151b29));
+      }
+      #onlineLobby .lobby-overview h3 {
+        margin: 0;
+        font-size: 1.125rem;
+      }
+      #onlineLobby .lobby-overview details {
+        margin-top: 4px;
+        padding-inline: 0;
+        border: 0;
+        border-top: 1px solid var(--edge, #52637e);
+        border-radius: 0;
+      }
+      #onlineLobby .lobby-rules-list {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+        gap: 5px 12px;
+        margin: 0;
+        font-size: .875rem;
+      }
+      #onlineLobby .lobby-rules-list dd {
+        margin: 0;
+        text-align: end;
+      }
+      #onlineLobby .lobby-rules-list :is(dt, dd) {
+        overflow-wrap: anywhere;
+      }
       #onlineLobby [data-lobby-slots] {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
-        gap: .35rem;
+        gap: 6px;
         margin: 0;
         padding: 0;
         list-style: none;
       }
-      #onlineLobby [data-lobby-slots][hidden] {
-        display: none;
-      }
       #onlineLobby [data-lobby-slots] li {
-        border: 1px solid currentColor;
-        border-radius: .35rem;
-        padding: .25rem .5rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 2px 8px;
+        padding: 6px 8px;
+        border: 1px solid var(--edge, #52637e);
+        border-radius: 8px;
         overflow-wrap: anywhere;
       }
-      #onlineLobby [data-editing-rules] [data-setup-only] {
+      #onlineLobby [data-lobby-slots] small {
+        font-size: .8125rem;
+      }
+      #onlineLobby [data-lobby-slots] [data-ready] {
+        border-inline-start: 3px solid #4ade80;
+      }
+      #onlineLobby .lobby-invite-actions {
+        display: grid;
+        gap: 6px;
+        min-width: 0;
+      }
+      #onlineLobby .lobby-actions.lobby-play-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      #menu #onlineLobby .lobby-play-actions button {
+        justify-content: center;
+        text-align: center;
+      }
+      #onlineLobby .lobby-play-actions:has(> :is([data-ready-toggle], [data-start-friend])[hidden]) {
+        grid-template-columns: 1fr;
+      }
+      #onlineLobby :is(.lobby-play-actions, .lobby-invite-actions):not(:has(> :not([hidden]))),
+      #onlineLobby :is([data-lobby-rules], [data-lobby-slots], [data-lobby-host-options], [data-lobby-custom])[hidden],
+      #onlineLobby [data-editing-rules] [data-setup-only],
+      #onlineLobby:has([data-editing-rules]) :is([data-lobby-rules], [data-lobby-slots], .lobby-invite-actions) {
         display: none;
+      }
+      #menu #onlineLobby [data-start-friend]:enabled {
+        background: var(--bg, #263e5b);
+        border-color: var(--accent, #6e99c9);
       }
       #onlineLobby :is(label, p, button) {
         overflow-wrap: anywhere;
@@ -1496,9 +1570,9 @@
                 <label>Schwierigkeit <select data-difficulty aria-label="Schwierigkeit"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option></select></label>
               </div>
               <div class="lobby-fields" data-settings="arena" hidden>
-                <label>Arena <select data-arena-variant><option>Classic</option><option>Endless</option><option>Chaos</option><option>Hardcore</option><option>Teams</option></select></label>
-                <label>Arena-Modus <select data-arena-type><option value="coop">CO-OP</option><option value="versus">VERSUS</option></select></label>
-                <label>Arena-Schwierigkeit <select data-arena-difficulty><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option></select></label>
+                <label>Variante <select data-arena-variant><option>Classic</option><option>Endless</option><option>Chaos</option><option>Hardcore</option><option>Teams</option></select></label>
+                <label>Modus <select data-arena-type><option value="coop">CO-OP</option><option value="versus">VERSUS</option></select></label>
+                <label>Schwierigkeit <select data-arena-difficulty><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option></select></label>
                 <label class="lobby-custom-toggle"><input type="checkbox" data-arena-custom data-custom-toggle> Eigene Regeln</label>
                 <div class="lobby-fields lobby-rule-fields">
                   <label>Bot-Anzahl <input type="number" data-arena-bots min="1" max="30" value="7"></label>
@@ -1508,9 +1582,9 @@
                 </div>
               </div>
               <div class="lobby-fields" data-settings="shadow" hidden>
-                <label>Shadow-Modus <select data-shadow-type><option value="coop">CO-OP</option><option value="versus">VERSUS</option></select></label>
-                <label>Shadow-Variante <select data-shadow-variant><option>Classic</option><option>Multiple Shadows</option><option>Laser Escape</option><option>Darkness</option><option>Chaos</option></select></label>
-                <label>Shadow-Schwierigkeit <select data-shadow-difficulty><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option></select></label>
+                <label>Modus <select data-shadow-type><option value="coop">CO-OP</option><option value="versus">VERSUS</option></select></label>
+                <label>Variante <select data-shadow-variant><option>Classic</option><option>Multiple Shadows</option><option>Laser Escape</option><option>Darkness</option><option>Chaos</option></select></label>
+                <label>Schwierigkeit <select data-shadow-difficulty><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option></select></label>
                 <label class="lobby-custom-toggle"><input type="checkbox" data-shadow-custom data-custom-toggle> Eigene Regeln</label>
                 <div class="lobby-fields lobby-rule-fields">
                   <label>Schattenverzögerung <select data-shadow-delay><option value="2">2 s</option><option value="3">3 s</option><option value="4">4 s</option><option value="5">5 s</option><option value="6">6 s</option><option value="7">7 s</option><option value="8">8 s</option><option value="9">9 s</option><option value="10" selected>10 s</option></select></label>
@@ -1521,22 +1595,22 @@
                 </div>
               </div>
               <div class="lobby-fields" data-settings="trust" hidden>
-                <label>Trust-Modus <select data-trust-type><option value="coop">CO-OP</option><option value="versus">VERSUS</option></select></label>
-                <label>Trust-Variante <select data-trust-variant><option>Classic</option><option>Reverse</option><option>Don’t Move</option><option>Keep Moving</option><option>Illusion</option><option>Chaos</option></select></label>
-                <label>Trust-Schwierigkeit <select data-trust-difficulty><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option></select></label>
+                <label>Modus <select data-trust-type><option value="coop">CO-OP</option><option value="versus">VERSUS</option></select></label>
+                <label>Variante <select data-trust-variant><option>Classic</option><option>Reverse</option><option>Don’t Move</option><option>Keep Moving</option><option>Illusion</option><option>Chaos</option></select></label>
+                <label>Schwierigkeit <select data-trust-difficulty><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option></select></label>
                 <label class="lobby-custom-toggle"><input type="checkbox" data-trust-custom data-custom-toggle> Eigene Regeln</label>
                 <div class="lobby-fields lobby-rule-fields">
-                  <label>Trust Tempo <input type="number" data-trust-speed min="80" max="200" value="130"></label>
-                  <label>Trust Häufigkeit <select data-trust-frequency><option>Niedrig</option><option selected>Mittel</option><option>Hoch</option></select></label>
-                  <label>Trust Täuschungen <input type="checkbox" data-trust-fake checked></label>
-                  <label>Trust Umkehr <input type="checkbox" data-trust-reverse checked></label>
-                  <label>Trust Farbwechsel <input type="checkbox" data-trust-swap checked></label>
-                  <label>Trust Täuschungseffekt <input type="checkbox" data-trust-illusion checked></label>
+                  <label>Tempo <input type="number" data-trust-speed min="80" max="200" value="130"></label>
+                  <label>Häufigkeit <select data-trust-frequency><option>Niedrig</option><option selected>Mittel</option><option>Hoch</option></select></label>
+                  <label>Täuschungen <input type="checkbox" data-trust-fake checked></label>
+                  <label>Umkehr <input type="checkbox" data-trust-reverse checked></label>
+                  <label>Farbwechsel <input type="checkbox" data-trust-swap checked></label>
+                  <label>Täuschungseffekt <input type="checkbox" data-trust-illusion checked></label>
                 </div>
               </div>
               <div class="lobby-actions" data-setup-only>
                 <button type="button" data-create-friend>Freundeslobby erstellen</button>
-                <button type="button" data-search-public>Öffentliche Lobby suchen</button>
+                <button type="button" data-search-public>Öffentliche Lobbys</button>
               </div>
               <ul class="lobby-actions" data-public-lobbies data-setup-only aria-label="Öffentliche Lobbys" hidden></ul>
               <details class="lobby-disclosure" data-peer-options data-setup-only>
@@ -1582,12 +1656,22 @@
                 <button type="submit">Beitreten</button>
               </form>
             </details>
-            <p data-lobby-rules hidden></p>
-            <button type="button" data-edit-rules hidden>Regeln ändern</button>
-            <button type="button" data-fill-friend hidden>Freie Plätze öffentlich auffüllen</button>
-            <p data-fill-status role="status" hidden></p>
+            <section class="lobby-overview" data-lobby-rules aria-labelledby="onlineLobbyGame" hidden>
+              <h3 id="onlineLobbyGame" data-lobby-game></h3>
+              <p data-lobby-mode></p>
+              <details class="lobby-disclosure" data-lobby-custom hidden>
+                <summary>Eigene Regeln</summary>
+                <dl class="lobby-rules-list" data-lobby-custom-list></dl>
+              </details>
+            </section>
             <p data-rules-status role="status" hidden></p>
             <ol data-lobby-slots role="list" aria-label="Spielerplätze" hidden></ol>
+            <div class="lobby-actions lobby-play-actions">
+              <button type="button" data-ready-toggle aria-pressed="false" hidden>Bereit</button>
+              <button type="button" data-start-friend hidden disabled>Starten</button>
+            </div>
+            <p data-ready-status role="status" hidden></p>
+            <p data-start-status role="status" hidden></p>
             <details data-pixel-profile hidden>
               <summary>Dein Pixel</summary>
               <form class="lobby-fields" data-pixel-profile-form>
@@ -1599,7 +1683,7 @@
               <p data-pixel-profile-status role="status" hidden></p>
             </details>
             <details data-arena-profile hidden>
-              <summary>Deine Arena-Fähigkeit</summary>
+              <summary>Deine Fähigkeit</summary>
               <form class="lobby-fields" data-arena-profile-form>
                 <label>Fähigkeit <select data-arena-profile-skill><option value="none">Keine</option><option value="safeZone">Safe Zone</option><option id="arena-swap" value="swapEnemy">Swap</option><option value="jump">Jump</option></select></label>
                 <button type="submit" data-arena-profile-save>Auswahl speichern</button>
@@ -1607,7 +1691,7 @@
               <p data-arena-profile-status role="status" hidden></p>
             </details>
             <details data-shadow-profile hidden>
-              <summary>Deine Shadow-Fähigkeit</summary>
+              <summary>Deine Fähigkeit</summary>
               <form class="lobby-fields" data-shadow-profile-form>
                 <label>Fähigkeit <select data-shadow-profile-skill><option value="none">Keine</option><option value="freeze">Shadow Freeze</option><option value="erase">Shadow Erase</option><option value="reverse">Shadow Reverse</option><option value="reveal">Reveal</option></select></label>
                 <button type="submit" data-shadow-profile-save>Auswahl speichern</button>
@@ -1615,21 +1699,27 @@
               <p data-shadow-profile-status role="status" hidden></p>
             </details>
             <details data-trust-profile hidden>
-              <summary>Deine Trust-Fähigkeit</summary>
+              <summary>Deine Fähigkeit</summary>
               <form class="lobby-fields" data-trust-profile-form>
                 <label>Fähigkeit <select data-trust-profile-skill><option value="focus">Focus</option><option value="confusion">Confusion</option></select></label>
                 <button type="submit" data-trust-profile-save>Auswahl speichern</button>
               </form>
               <p data-trust-profile-status role="status" hidden></p>
             </details>
-            <button type="button" data-ready-toggle hidden>Bereit melden</button>
-            <p data-ready-status role="status" hidden></p>
-            <button type="button" data-start-friend hidden disabled>Spiel starten</button>
-            <p data-start-status role="status" hidden></p>
-            <button type="button" data-create-invite hidden>Einladungslink erstellen</button>
-            <input data-link aria-label="Einladungslink" readonly hidden>
-            <button type="button" data-copy-invite hidden>Link kopieren</button>
-            <p data-invite-status role="status" hidden></p>
+            <div class="lobby-invite-actions">
+              <button type="button" data-create-invite hidden>Einladen</button>
+              <input data-link aria-label="Einladungslink" readonly hidden>
+              <button type="button" data-copy-invite hidden>Link kopieren</button>
+              <p data-invite-status role="status" hidden></p>
+            </div>
+            <details class="lobby-disclosure" data-lobby-host-options hidden>
+              <summary>Lobby-Optionen</summary>
+              <div class="lobby-actions">
+                <button type="button" data-edit-rules hidden>Regeln ändern</button>
+                <button type="button" data-fill-friend hidden>Freie Plätze öffentlich auffüllen</button>
+              </div>
+            </details>
+            <p data-fill-status role="status" hidden></p>
             <div data-view></div>
             <div class="lobby-controls" data-controls hidden>
               <button type="button" data-up aria-label="Oben" hidden disabled>↑</button>
@@ -1721,14 +1811,14 @@
     </main>
     <script
       defer
-      src="./arcade-preferences.js?v=2.3.70"
+      src="./arcade-preferences.js?v=2.3.71"
       integrity="sha256-dkfgJcH9ZkNZKAs4K67GDH745DztRVWyHJV2/Ta/+Ho="
     ></script>
-    <script defer src="./arcade-appearance.js?v=2.3.70" integrity="sha256-2GTdMEx4nLBEYenuvUEZ6uaGnQfuNs+wANENQtVNo2g="></script>
+    <script defer src="./arcade-appearance.js?v=2.3.71" integrity="sha256-2GTdMEx4nLBEYenuvUEZ6uaGnQfuNs+wANENQtVNo2g="></script>
     <script
       defer
-      src="./arcade.js?v=2.3.70"
-      integrity="sha256-i+w6MjfMz/v9XP2nIyM5WIJj2NTXjcLcp4jL+TY5HKY="
+      src="./arcade.js?v=2.3.71"
+      integrity="sha256-aGaBZEVN4HwYkqCaAVTArp3KXXrU/oRKBA6iHWqfqWo="
       onerror="
         const status = document.getElementById('arcadeNotice');
         const message =
@@ -1749,6 +1839,6 @@
     <script defer src="./arena-view.js" integrity="sha256-8Jv2nMnDN4KzyIVgDWtpZCzM7DO6aDOt16a3PtSVwBo="></script>
     <script defer src="./authority-config.js" integrity="sha256-ovgW4NyTbJBKCkUyXnQR1Zd6r0UjPVw8eHlOzp15qOA="></script>
     <script defer src="./authority-client.js" integrity="sha256-f5xx05cm8S3x7ZgV5EbWtztwJyrBCxWX6ADwy8W10fM="></script>
-    <script defer src="./lobby.js" integrity="sha256-VThXjpX/A+98mOee3CDbLHGgIEdyyU5N1acWzjnfFrw="></script>
+    <script defer src="./lobby.js" integrity="sha256-rux1j8u7apRZdvRmFeRKvUUaEarqjJxicwegh56BkDg="></script>
   </body>
 </html>
