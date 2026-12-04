@@ -1189,6 +1189,41 @@ body.menu-page:not(.playing) select:focus-visible {
   overflow-wrap: anywhere;
 }
 
+#screen .character-players,
+#screen .character-preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+#screen .character-players button,
+#screen .character-preview button {
+  margin: 0;
+}
+#screen .character-players button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+#screen .character-players [aria-pressed='true'] {
+  border-color: var(--accent, #70e6bd);
+  background: var(--panel2, #263348);
+}
+#screen .character-players img,
+#screen .character-preview img {
+  width: 32px;
+  aspect-ratio: 1;
+  object-fit: contain;
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+#screen .character-preview img {
+  display: block;
+  width: 44px;
+  margin: 4px auto;
+}
+
 .skill-icon {
   display: block;
   flex: none;

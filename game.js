@@ -747,7 +747,7 @@ document.addEventListener('keydown', (e) => {
     else if (!e.repeat) move(e.key === 'ArrowLeft' ? -1 : 1);
   }
 });
-const VERSION = '2.3.72';
+const VERSION = '2.3.73';
 
 // Web Audio and sound effects
 const musicNodes = new Set();
@@ -1662,14 +1662,16 @@ function statsUI(i) {
   let time = q && Number.isFinite(q.time) && q.time >= 0 ? Math.round(q.time) : 0;
   return `<div>Ø ${t(15)}: ${avg} · ⏱ ${time}s</div>`;
 }
+let characterPlayer = 0;
 let previewType = null,
   previewIndex = 0,
   previewColor = null;
 function initPreview() {
   if (previewType === null) {
-    previewType = cfg.skinType;
-    previewIndex = previewType === 'preset' ? cfg.preset : cfg.skin;
-    previewColor = cfg.color;
+    const second = characterPlayer === 1 ? secondAvatarSelection55() : null;
+    previewType = second?.type ?? cfg.skinType;
+    previewIndex = second?.index ?? (previewType === 'preset' ? cfg.preset : cfg.skin);
+    previewColor = second?.color ?? cfg.color;
   }
 }
 function previewSkin() {
@@ -1680,8 +1682,10 @@ function previewSkin() {
       : null;
 }
 function changePreview(v) {
+  const second = characterPlayer === 1 ? secondAvatarSelection55() : null;
   previewType = v;
   previewIndex = v === 'preset' ? cfg.preset : v === 'custom' ? Math.max(0, cfg.skin) : -1;
+  if (second?.type === v) previewIndex = second.index;
   show('characters');
 }
 function activateSkin() {
@@ -1701,6 +1705,11 @@ function activateSkin() {
   show('characters');
 }
 function isSelected() {
+  if (characterPlayer === 1) {
+    const second = secondAvatarSelection55();
+    return second?.type === previewType &&
+      (previewType === 'solid' ? second.color === previewColor : second.index === previewIndex);
+  }
   return (
     cfg.skinType === previewType &&
     (previewType === 'solid'
@@ -1753,7 +1762,16 @@ function presetGridUI() {
     }
     return presetGridCache.get(k);
   };
-  return `<details class="preset-picker"><summary><img alt="" src="${image(previewIndex)}"><span>${esc(labels[previewIndex] || '—')}</span></summary><div class="preset-grid">${labels.map((name, i) => `<button type="button" aria-pressed="${i === previewIndex}" onclick="previewIndex=${i};show('characters')"><img alt="" src="${image(i)}"><span>${esc(name)}${allowedPreset(i) ? '' : ' 🔒'}</span></button>`).join('')}</div></details>`;
+  return `<details class="preset-picker"><summary><img alt="" src="${image(previewIndex)}"><span>${esc(labels[previewIndex] || '—')}</span></summary><div class="preset-grid">${labels.map((name, i) => `<button type="button" aria-pressed="${i === previewIndex}" onclick="chooseCharacterPreset(${i})"><img alt="" src="${image(i)}"><span>${esc(name)}${allowedPreset(i) ? '' : ' 🔒'}</span></button>`).join('')}</div></details>`;
+}
+function chooseCharacterPreset(index) {
+  previewIndex = index;
+  show('characters');
+  window.scrollTo(0, 0);
+  const target = allowedPreset(index)
+    ? screen.querySelector('.character-preview button:enabled')
+    : null;
+  (target ?? screen.querySelector('.preset-picker summary')).focus({preventScroll: true});
 }
 function importFormat26(ext) {
   return (
@@ -1788,7 +1806,7 @@ function skinUI() {
         (v, i) => `<option value=${i} ${previewIndex === i ? 'selected' : ''}>${esc(v)}</option>`
       )
       .join('');
-  return `<label>${t(10)} <select onchange="changePreview(this.value)">${['solid', 'preset', 'custom'].map((v, i) => `<option value=${v} ${previewType === v ? 'selected' : ''}>${ui(4 + i)}</option>`).join('')}</select></label>${!custom && !preset ? `<input type=color value="${previewColor}" onchange="previewColor=this.value;show('characters')">` : preset ? presetGridUI() : `<select onchange="previewIndex=+this.value;show('characters')"><option value=-1 ${!d ? 'selected' : ''}>—</option>${opts(cfg.designs.map((d) => d.name))}</select><small>${cfg.designs.length}/50</small>`}<div>${ui(9)} <img style="width:64px;height:64px;image-rendering:pixelated" src="${skinImage(d, previewColor)}"></div><button ${isSelected() || (!d && previewType !== 'solid') ? 'disabled' : ''} onclick="activateSkin()">${newLabel(isSelected() ? 3 : 2)}</button><button onclick="openEditor(-1)">${ui(18)} · ${ui(6)}</button>${d ? `<button onclick="openEditor(${preset ? -2 - previewIndex : previewIndex})">${preset ? newLabel(4) : ui(17)}</button><button onclick="duplicateSkin()">${ui(13)}</button><button onclick="shareSkin()">${ui(10)}</button>` : ''}${custom && d ? `<button onclick="if(confirm(ui(14)+'?')){edIndex=previewIndex;deleteDesign()}">${ui(14)}</button>` : ''}<button onclick="document.querySelector('#importSkin').click()">${ui(11)}</button><small>${importFormat26('.pixelrush')}</small><input hidden type=file id=importSkin accept=".pixelrush" onchange="importSkin(this.files[0])">`;
+  return `<label>${t(10)} <select onchange="changePreview(this.value)">${['solid', 'preset', 'custom'].map((v, i) => `<option value=${v} ${previewType === v ? 'selected' : ''}>${ui(4 + i)}</option>`).join('')}</select></label>${!custom && !preset ? `<input type=color value="${previewColor}" onchange="previewColor=this.value;show('characters')">` : preset ? presetGridUI() : `<select onchange="previewIndex=+this.value;show('characters')"><option value=-1 ${!d ? 'selected' : ''}>—</option>${opts(cfg.designs.map((d) => d.name))}</select><small>${cfg.designs.length}/50</small>`}<div class="character-preview"><div>${ui(9)} <img alt="" src="${skinImage(d, previewColor)}"></div><button ${isSelected() || (!d && previewType !== 'solid') ? 'disabled' : ''} onclick="activateSkin()">${newLabel(isSelected() ? 3 : 2)} · P${characterPlayer + 1}</button></div><button onclick="openEditor(-1)">${ui(18)} · ${ui(6)}</button>${d ? `<button onclick="openEditor(${preset ? -2 - previewIndex : previewIndex})">${preset ? newLabel(4) : ui(17)}</button><button onclick="duplicateSkin()">${ui(13)}</button><button onclick="shareSkin()">${ui(10)}</button>` : ''}${custom && d ? `<button onclick="if(confirm(ui(14)+'?')){edIndex=previewIndex;deleteDesign()}">${ui(14)}</button>` : ''}<button onclick="document.querySelector('#importSkin').click()">${ui(11)}</button><small>${importFormat26('.pixelrush')}</small><input hidden type=file id=importSkin accept=".pixelrush" onchange="importSkin(this.files[0])">`;
 }
 function addSkin(d) {
   if (cfg.designs.length >= 50) {
@@ -3220,6 +3238,10 @@ draw = function () {
 };
 activateSkin = function () {
   if (previewType === 'preset' && !allowedPreset(previewIndex)) return;
+  if (characterPlayer === 1) {
+    chooseSecondAvatar52();
+    return;
+  }
   oldActivate();
 };
 deleteDesign = function () {
@@ -3316,7 +3338,7 @@ show = function (p) {
     }
     screen.insertAdjacentHTML(
       'beforeend',
-      `<label>${L('Zufallscharakter', 'Random character')} <input type=checkbox ${cfg.randomSkin ? 'checked' : ''} onchange="cfg.randomSkin=this.checked;save()"></label><label>${L('Favoriten', 'Favorites')} <select onchange="if(this.value){previewType=this.value[0]==='p'?'preset':'custom';previewIndex=previewType==='preset'?+this.value.slice(1):cfg.designs.findIndex(d=>d.name===this.value.slice(1));show('characters')}"><option value=''>—</option>${cfg.favorites.map((k) => `<option value="${esc(k)}">${esc(k[0] === 'p' ? presetLabels15()[+k.slice(1)] : k.slice(1))}</option>`).join('')}</select></label>`
+      `${characterPlayer === 0 ? `<label>${L('Zufallscharakter', 'Random character')} <input type=checkbox ${cfg.randomSkin ? 'checked' : ''} onchange="cfg.randomSkin=this.checked;save()"></label>` : ''}<label>${L('Favoriten', 'Favorites')} <select onchange="if(this.value){previewType=this.value[0]==='p'?'preset':'custom';previewIndex=previewType==='preset'?+this.value.slice(1):cfg.designs.findIndex(d=>d.name===this.value.slice(1));show('characters')}"><option value=''>—</option>${cfg.favorites.map((k) => `<option value="${esc(k)}">${esc(k[0] === 'p' ? presetLabels15()[+k.slice(1)] : k.slice(1))}</option>`).join('')}</select></label>`
     );
   }
   if (p === 'settings')
@@ -11381,15 +11403,29 @@ show = function(p) {
   showSecondAvatar52(p);
   if (p !== 'characters') return;
   const section = document.createElement('section');
-  section.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;max-width:100%';
-  const image = document.createElement('img');
-  image.alt = 'P2'; image.title = window.arcadeUi.translate('Aktiver Charakter P2'); image.style.cssText = 'width:clamp(32px,12vw,72px);aspect-ratio:1;object-fit:contain;image-rendering:pixelated';
-  try { image.src = localStorage.getItem('miniArcade.avatar.1') || skinImage(oldSkin(), cfg.color); } catch { image.hidden = true; }
-  const select = document.createElement('button');
-  select.textContent = window.arcadeUi.translate('Für P2 auswählen');
-  select.disabled = previewType === 'preset' && !allowedPreset(previewIndex);
-  select.onclick = chooseSecondAvatar52;
-  section.append(image, select); screen.append(section);
+  section.className = 'character-players';
+  const first = skinImage(oldSkin(), cfg.color);
+  let second = first;
+  try { second = localStorage.getItem('miniArcade.avatar.1') || first; } catch {}
+  [first, second].forEach((source, player) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.characterPlayer = player;
+    button.setAttribute('aria-pressed', String(characterPlayer === player));
+    const image = document.createElement('img');
+    image.alt = '';
+    image.src = source;
+    button.append(image, 'P' + (player + 1));
+    button.onclick = () => {
+      if (characterPlayer === player) return;
+      characterPlayer = player;
+      previewType = null;
+      show('characters');
+      screen.querySelector(`[data-character-player="${player}"]`).focus();
+    };
+    section.append(button);
+  });
+  screen.querySelector('h2').after(section);
 };
 if (page === 'characters') show('characters');
 

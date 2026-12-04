@@ -7,7 +7,7 @@
     <link rel="icon" href="icon-192.png" />
     <meta name="theme-color" content="#10131c" />
     <title>Mini Arcade</title>
-    <link rel="stylesheet" href="./arcade-appearance.css?v=2.3.72" integrity="sha256-5OLRmJhhHCxs2SudvoG8h11fYLgRcVbLtWZ2wy5bX7I=" />
+    <link rel="stylesheet" href="./arcade-appearance.css?v=2.3.73" integrity="sha256-5OLRmJhhHCxs2SudvoG8h11fYLgRcVbLtWZ2wy5bX7I=" />
     <style>
       * {
         box-sizing: border-box;
@@ -1420,6 +1420,8 @@
       }
       #onlineLobby :is(.lobby-dock-actions, .lobby-invite-actions):not(:has(> :not([hidden]))),
       #onlineLobby :is([data-lobby-rules], [data-lobby-slots], [data-lobby-host-options], [data-lobby-custom])[hidden],
+      #onlineLobby:not([data-browsing-public]) .lobby-search-actions,
+      #onlineLobby[data-browsing-public] :is([data-peer-settings], [data-join], [data-resume-friend], .lobby-setup-actions),
       #onlineLobby [data-editing-rules] [data-setup-only],
       #onlineLobby:has([data-peer-settings][hidden], [data-editing-rules]) .lobby-setup-actions,
       #onlineLobby:has([data-editing-rules]) :is([data-lobby-rules], [data-lobby-slots], .lobby-invite-actions, .lobby-play-actions),
@@ -1633,7 +1635,6 @@
                   <label>Täuschungseffekt <input type="checkbox" data-trust-illusion checked></label>
                 </div>
               </div>
-              <ul class="lobby-actions" data-public-lobbies data-setup-only aria-label="Öffentliche Lobbys" hidden></ul>
               <details class="lobby-disclosure" data-peer-options data-setup-only>
                 <summary>Spieleroptionen</summary>
                 <div class="lobby-fields" data-settings="pixel">
@@ -1673,6 +1674,7 @@
                 <button type="submit">Beitreten</button>
               </form>
             </details>
+            <ul class="lobby-actions" data-public-lobbies aria-label="Öffentliche Lobbys" hidden></ul>
             <section class="lobby-overview" data-lobby-rules aria-labelledby="onlineLobbyGame" hidden>
               <h3 id="onlineLobbyGame" data-lobby-game></h3>
               <p data-lobby-mode></p>
@@ -1746,6 +1748,10 @@
             <div class="lobby-dock-actions lobby-setup-actions">
               <button type="button" data-create-friend>Lobby erstellen</button>
               <button type="button" data-search-public>Öffentliche Lobbys</button>
+            </div>
+            <div class="lobby-dock-actions lobby-search-actions">
+              <button type="button" data-back-public>Zurück</button>
+              <button type="button" data-refresh-public>Aktualisieren</button>
             </div>
             <div class="lobby-dock-actions lobby-play-actions">
               <button type="button" data-ready-toggle aria-pressed="false" hidden>Bereit</button>
@@ -1838,14 +1844,14 @@
     </main>
     <script
       defer
-      src="./arcade-preferences.js?v=2.3.72"
+      src="./arcade-preferences.js?v=2.3.73"
       integrity="sha256-dkfgJcH9ZkNZKAs4K67GDH745DztRVWyHJV2/Ta/+Ho="
     ></script>
-    <script defer src="./arcade-appearance.js?v=2.3.72" integrity="sha256-2GTdMEx4nLBEYenuvUEZ6uaGnQfuNs+wANENQtVNo2g="></script>
+    <script defer src="./arcade-appearance.js?v=2.3.73" integrity="sha256-2GTdMEx4nLBEYenuvUEZ6uaGnQfuNs+wANENQtVNo2g="></script>
     <script
       defer
-      src="./arcade.js?v=2.3.72"
-      integrity="sha256-85Q+iR7apdojkS5j4d4smpQY1nJa9JEofnprzDsb52w="
+      src="./arcade.js?v=2.3.73"
+      integrity="sha256-Pe7oKo5n2xZMi1Ri3pyx5BASIhoChDyehxxNvvTnx2c="
       onerror="
         const status = document.getElementById('arcadeNotice');
         const message =
@@ -1866,6 +1872,6 @@
     <script defer src="./arena-view.js" integrity="sha256-8Jv2nMnDN4KzyIVgDWtpZCzM7DO6aDOt16a3PtSVwBo="></script>
     <script defer src="./authority-config.js" integrity="sha256-ovgW4NyTbJBKCkUyXnQR1Zd6r0UjPVw8eHlOzp15qOA="></script>
     <script defer src="./authority-client.js" integrity="sha256-f5xx05cm8S3x7ZgV5EbWtztwJyrBCxWX6ADwy8W10fM="></script>
-    <script defer src="./lobby.js" integrity="sha256-q8S/ARhA8e7Utb76ijBVDaXVzUW8IfuWXO8iyR/9nIg="></script>
+    <script defer src="./lobby.js" integrity="sha256-N0FeDQa3LBXbPlsVUiGvayWXYKGfNQTEWlCdB8sCupk="></script>
   </body>
 </html>

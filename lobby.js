@@ -6,7 +6,12 @@
   const createFriend = panel.querySelector('[data-create-friend]');
   const resumeFriend = panel.querySelector('[data-resume-friend]');
   const searchPublic = panel.querySelector('[data-search-public]');
+  const backPublic = panel.querySelector('[data-back-public]');
+  const refreshPublic = panel.querySelector('[data-refresh-public]');
   const publicLobbies = panel.querySelector('[data-public-lobbies]');
+  const lobbyTitle = panel.querySelector('#onlineLobbyTitle');
+  const setupTitle = lobbyTitle.textContent;
+  const lobbyBody = panel.querySelector('.lobby-body');
   const fillFriend = panel.querySelector('[data-fill-friend]');
   const fillStatus = panel.querySelector('[data-fill-status]');
   const createInvite = panel.querySelector('[data-create-invite]');
@@ -62,6 +67,7 @@
   launcher.addEventListener('click', showLobby);
   let authorityStop, authorityClient, friendLobby, rtc, enrollment, resumeTransport, generation=0, match, frame;
   let lobbyState, rulesRevision = null, lobbyWritePending = false, lobbyWrite = 0;
+  let publicSearchRequest = 0;
   const start=panel.querySelector('[data-start]'), mode=panel.querySelector('[data-mode]'), view=panel.querySelector('[data-view]');
   let pixelMovement;
   function drawMatchView(s) {
@@ -196,9 +202,7 @@
     editRules.hidden = rulesStatus.hidden = fillFriend.hidden = fillStatus.hidden = true;
     createFriend.disabled = createInvite.disabled = false;
     resumeFriend.hidden = true;
-    searchPublic.disabled = false;
-    publicLobbies.hidden = true;
-    publicLobbies.replaceChildren();
+    resetPublicSearch();
     lobbyRules.hidden = createInvite.hidden = copyInvite.hidden = inviteStatus.hidden = link.hidden = true;
     lobbySlots.hidden = readyToggle.hidden = readyStatus.hidden = startFriend.hidden = startStatus.hidden = true;
     startFriend.disabled = true;
@@ -754,28 +758,37 @@
     item.append(button);
     publicLobbies.append(item);
   }
+  function resetPublicSearch() {
+    publicSearchRequest++;
+    panel.removeAttribute('data-browsing-public');
+    lobbyTitle.textContent = setupTitle;
+    refreshPublic.removeAttribute('aria-disabled');
+    publicLobbies.hidden = true;
+    publicLobbies.replaceChildren();
+  }
   async function loadPublicLobbies() {
-    if (searchPublic.disabled) return;
-    const current = generation;
-    searchPublic.disabled = true;
+    if (refreshPublic.hasAttribute('aria-disabled')) return;
+    const request = ++publicSearchRequest;
+    refreshPublic.setAttribute('aria-disabled', 'true');
     publicLobbies.replaceChildren();
     if (lastPublicLobby) addPublicLobbyButton('Zur letzten Lobby zurück', lastPublicLobby);
     publicLobbies.hidden = !lastPublicLobby;
     status.textContent = 'Öffentliche Lobbys werden geladen …';
+    lobbyBody.scrollTop = 0;
     try {
       const lobbies = await authority.listPublicLobbies({base: trustedOrigins[0]}, {trustedOrigins});
-      if (current !== generation) return;
+      if (request !== publicSearchRequest) return;
       for (const lobby of lobbies) {
         if (lobby.id === lastPublicLobby) continue;
         const mode = lobby.mode === 'coop' ? 'Co-op' : 'Versus';
         addPublicLobbyButton(`${gameNames[lobby.game]} · ${mode} · ${lobby.variant} · Stufe ${lobby.difficulty + 1} · ${lobby.playerCount}/${lobby.maxPlayers}`, lobby.id);
       }
       publicLobbies.hidden = !publicLobbies.children.length;
-      status.textContent = publicLobbies.hidden ? 'Zurzeit sind keine öffentlichen Lobbys offen.' : 'Wähle eine Lobby zum Beitreten.';
+      status.textContent = publicLobbies.hidden ? 'Zurzeit sind keine öffentlichen Lobbys offen.' : '';
     } catch {
-      if (current === generation) status.textContent = 'Öffentliche Lobbys konnten nicht geladen werden.';
+      if (request === publicSearchRequest) status.textContent = 'Öffentliche Lobbys konnten nicht geladen werden.';
     } finally {
-      if (current === generation) searchPublic.disabled = false;
+      if (request === publicSearchRequest) refreshPublic.removeAttribute('aria-disabled');
     }
   }
   async function joinListedLobby(id) {
@@ -810,7 +823,18 @@
       searchPublic.focus();
     }
   }
-  searchPublic.addEventListener('click', loadPublicLobbies);
+  searchPublic.addEventListener('click', () => {
+    panel.setAttribute('data-browsing-public', '');
+    lobbyTitle.textContent = searchPublic.textContent;
+    backPublic.focus();
+    loadPublicLobbies();
+  });
+  backPublic.addEventListener('click', () => {
+    resetPublicSearch();
+    status.textContent = '';
+    searchPublic.focus();
+  });
+  refreshPublic.addEventListener('click', loadPublicLobbies);
 
   fillFriend.addEventListener('click', async () => {
     if (!friendLobby || fillFriend.hidden || lobbyWritePending) return;
