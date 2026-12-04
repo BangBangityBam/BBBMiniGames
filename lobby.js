@@ -60,7 +60,7 @@
   const start=panel.querySelector('[data-start]'), mode=panel.querySelector('[data-mode]'), view=panel.querySelector('[data-view]');
   function drawMatchView(s) {
     const renderer = s.game === 'trust' ? window.TrustView : s.game === 'shadow' ? window.ShadowView : s.game === 'arena' ? window.ArenaView : window.PixelView;
-    const svg = renderer?.render(s, view.firstElementChild);
+    const svg = renderer?.render(s, view.firstElementChild, !!authorityClient && playable);
     if (!svg || !view.ownerDocument) view.textContent = renderer?.summary(s) || '';
     else if (svg !== view.firstElementChild) view.replaceChildren(svg);
   }
@@ -93,10 +93,16 @@
   let playable=false, arena=false, held=new Set(), movementTimer=null;
   const pullButton=panel.querySelector("[data-pull]");
   function input(kind,fields={}){if(authorityClient){authorityClient.input({kind,...fields}).catch(()=>controls(false));return;}if(kind==='direction')match?.direction(fields.x,fields.y);else if(kind==='move')match?.move(fields.direction);else if(kind==='skill')match?.skill();else if(kind==='pull')match?.pull();}
-  function direction(){if(!arena||!playable)return;input("direction",{x:Number(held.has("right"))-Number(held.has("left")),y:Number(held.has("down"))-Number(held.has("up"))});}
+  function direction(){
+    if(!arena||!playable)return;
+    const x=Number(held.has('right'))-Number(held.has('left'));
+    const y=Number(held.has('down'))-Number(held.has('up'));
+    window.TrustView?.moveLocally(view.firstElementChild,x,y);
+    input('direction',{x,y});
+  }
   function hold(k,on){if(!arena||!playable)return;if(on)held.add(k);else held.delete(k);direction();if(held.size&&!movementTimer)movementTimer=setInterval(direction,80);if(!held.size){clearInterval(movementTimer);movementTimer=null;}}
   pullButton?.addEventListener("click",()=>{if(playable&&!pullButton.disabled)input("pull");});
-  function controls(enabled){playable=enabled;if(!enabled){held.clear();clearInterval(movementTimer);movementTimer=null;}for(const k of ["up","down"]){const b=panel.querySelector(`[data-${k}]`);if(b){b.hidden=!arena;b.disabled=!enabled;}}if(pullButton&&!enabled)pullButton.disabled=true;if(skillButton&&!enabled)skillButton.disabled=true;for(const d of [-1,1]){const b=panel.querySelector(d===-1?'[data-left]':'[data-right]');if(b)b.disabled=!enabled;}}
+  function controls(enabled){playable=enabled;if(!enabled){held.clear();clearInterval(movementTimer);movementTimer=null;window.TrustView?.stopLocalMovement(view.firstElementChild);}for(const k of ["up","down"]){const b=panel.querySelector(`[data-${k}]`);if(b){b.hidden=!arena;b.disabled=!enabled;}}if(pullButton&&!enabled)pullButton.disabled=true;if(skillButton&&!enabled)skillButton.disabled=true;for(const d of [-1,1]){const b=panel.querySelector(d===-1?'[data-left]':'[data-right]');if(b)b.disabled=!enabled;}}
   function move(d){if(!arena&&playable&&(authorityClient||state==='paired'||state==='detached'))input('move',{direction:d});}
   controls(false);
   skillButton?.addEventListener('click',()=>{if(playable&&!skillButton.disabled&&(authorityClient||state==='paired'||state==='detached'))input('skill');});

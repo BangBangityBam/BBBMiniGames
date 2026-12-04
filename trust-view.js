@@ -12,6 +12,62 @@ function summary(s){
 }
 const ns='http://www.w3.org/2000/svg';
 const layouts=new WeakMap();
+const playerSpeed=130;
+// Trust's standard speed and the server's input lifetime bound the preview.
+const maxLead=playerSpeed*.25;
+
+function paintPlayer(player,x,y){
+ update(player,{cx:x,cy:y});
+}
+
+function stopLocalMovement(root){
+ const layout=layouts.get(root);
+ const local=layout?.local;
+ if(!local)return;
+ cancelAnimationFrame(local.frame);
+ paintPlayer(local.player,local.board.x,local.board.y);
+ layout.local=null;
+}
+
+function moveLocally(root,x,y){
+ const local=layouts.get(root)?.local;
+ if(!local||local.dx===x&&local.dy===y)return;
+ local.dx=x;
+ local.dy=y;
+ const now=performance.now();
+ // Let the final held input reach the next snapshots before settling.
+ if(!x&&!y)local.settleAt=now+200;
+ local.time=now;
+ if(!local.frame)local.frame=requestAnimationFrame(time=>advanceLocalPlayer(local,time));
+}
+
+function advanceLocalPlayer(local,time){
+ local.frame=0;
+ const dt=Math.max(1,Math.min(34,time-local.time));
+ local.time=time;
+ const {board,dx,dy}=local;
+ const length=Math.hypot(dx,dy);
+ if(length){
+  const step=playerSpeed*dt/1000/length;
+  const x=local.x+dx*step,y=local.y+dy*step;
+  const offsetX=x-board.x,offsetY=y-board.y;
+  const limit=Math.min(1,maxLead/Math.hypot(offsetX,offsetY));
+  local.x=Math.max(7,Math.min(353,board.x+offsetX*limit));
+  local.y=Math.max(7,Math.min(353,board.y+offsetY*limit));
+ }else if(time>=local.settleAt){
+  const ratio=Math.min(1,dt/45);
+  local.x+=(board.x-local.x)*ratio;
+  local.y+=(board.y-local.y)*ratio;
+  if(Math.hypot(board.x-local.x,board.y-local.y)<.5){
+   local.x=board.x;
+   local.y=board.y;
+  }
+ }
+ paintPlayer(local.player,local.x,local.y);
+ if(length||local.x!==board.x||local.y!==board.y){
+  local.frame=requestAnimationFrame(next=>advanceLocalPlayer(local,next));
+ }
+}
 
 function update(node,attrs,label){
  for(const [key,value] of Object.entries(attrs)){
@@ -40,13 +96,17 @@ function drawHazard(layer,index,tag,attrs,label){
  update(node,attrs,label);
 }
 
-function render(s,previous){
+function render(s,previous,allowLocalMovement=false){
  if(!document.createElementNS)return null;
  const single=Object.hasOwn(s,'board');
- if(single&&!s.board)return null;
+ if(single&&!s.board){
+  stopLocalMovement(previous);
+  return null;
+ }
  const boardCount=single?1:s.players.length;
  let root=previous,layout=layouts.get(root);
  if(!layout||layout.single!==single||layout.boards.length!==boardCount){
+  stopLocalMovement(root);
   root=element('svg',{viewBox:single?'0 0 360 410':'0 0 730 410',width:'100%',role:'img'});
   const boards=Array.from({length:boardCount},(_,index)=>{
    const field=element('g',{transform:`translate(${index*370} 20)`},root);
@@ -60,6 +120,19 @@ function render(s,previous){
   layout={single,boards,caption};
   layouts.set(root,layout);
  }
+ if(single&&allowLocalMovement&&s.variant==='Classic'&&!s.custom&&s.board.alive&&!s.board.reverse){
+  const player=layout.boards[0].player;
+  if(!layout.local||layout.local.board.protectedUntil!==s.board.protectedUntil){
+   stopLocalMovement(root);
+   layout.local={player,x:s.board.x,y:s.board.y,dx:0,dy:0,frame:0,settleAt:0};
+  }
+  const local=layout.local;
+  local.board=s.board;
+  if(!local.frame){
+   local.x=s.board.x;
+   local.y=s.board.y;
+  }
+ }else stopLocalMovement(root);
  const text=summary(s);
  update(root,{'aria-label':text});
  const effects=s.illusion!==false&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -78,7 +151,8 @@ function render(s,previous){
    }
   }
   while(board.hazards.childElementCount>index)board.hazards.lastElementChild.remove();
-  update(board.player,{display:p.alive?'inline':'none',cx:p.x,cy:p.y,opacity:p.protectedUntil>s.clock?.5:1});
+  const position=layout.local??p;
+  update(board.player,{display:p.alive?'inline':'none',cx:position.x,cy:position.y,opacity:p.protectedUntil>s.clock?.5:1});
   const label=single?'Du · P'+(i+1):'P'+(i+1);
   update(board.label,{},label+(p.reverse?' ↔':''));
  }
@@ -88,5 +162,5 @@ function render(s,previous){
  update(layout.caption,{},caption);
  return root;
 }
-window.TrustView={render,summary};
+window.TrustView={render,summary,moveLocally,stopLocalMovement};
 })();
