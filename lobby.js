@@ -58,6 +58,12 @@
   let authorityStop, authorityClient, friendLobby, rtc, enrollment, resumeTransport, generation=0, match, frame;
   let lobbyState, rulesRevision = null, lobbyWritePending = false, lobbyWrite = 0;
   const start=panel.querySelector('[data-start]'), mode=panel.querySelector('[data-mode]'), view=panel.querySelector('[data-view]');
+  function drawMatchView(s) {
+    const renderer = s.game === 'trust' ? window.TrustView : s.game === 'shadow' ? window.ShadowView : s.game === 'arena' ? window.ArenaView : window.PixelView;
+    const svg = s.game === 'arena' ? renderer?.render(s, view.firstElementChild) : renderer?.render(s);
+    if (!svg || !view.ownerDocument) view.textContent = renderer?.summary(s) || '';
+    else if (svg !== view.firstElementChild) view.replaceChildren(svg);
+  }
   function stopMatch(){movement.hidden=true;controls(false);clearInterval(frame);frame=null;match?.dispose();match=null;if(start)start.disabled=true;if(view)view.textContent='';}
   function setupMatch(){if(match||!start||!window.ArcadeMatch)return;
     match=ArcadeMatch.create({host:role==='host',send:raw=>{if(channel)send({type:'match',raw});else rtc.send(raw);},onUnlock:()=>{if(guestColor)guestColor.disabled=false;if(guestPalette)guestPalette.disabled=false;if(guestSkill)guestSkill.disabled=false;if(guestShadow)guestShadow.disabled=false;if(guestTrust)guestTrust.disabled=false;},onStartTimeout:()=>{if(state==='paired'){start.disabled=false;status.textContent='Start fehlgeschlagen – erneut versuchen';}},onLock:()=>{if(guestColor)guestColor.disabled=true;if(guestPalette)guestPalette.disabled=true;if(guestSkill)guestSkill.disabled=true;if(guestShadow)guestShadow.disabled=true;if(guestTrust)guestTrust.disabled=true;},onStart:()=>{let last=performance.now();frame=setInterval(()=>{const now=performance.now();match?.tick((now-last)/1000);last=now;},50);},onSnapshot:s=>{
@@ -70,8 +76,7 @@
       if(s.game==="shadow"){const p=s.players[role=== "host"?0:1],cd=Math.max(0,p.readyAt-s.clock);if(skillButton){skillButton.hidden=p.skill==="none";skillButton.disabled=!playable||cd>0;skillButton.textContent=p.skill+(cd>1e6?" ✓":cd?" "+Math.ceil(cd)+" s":"");}if(pullButton)pullButton.hidden=true;}
       if(s.game==="trust"){const i=role==="host"?0:1,p=s.players[i],cd=Math.max(0,p.readyAt-s.clock);if(skillButton){skillButton.hidden=false;skillButton.disabled=!playable||p.used||cd>0||(p.skill==="focus"&&!s.boards[i].length);skillButton.textContent=p.skill+(p.used?" ✓":cd?" "+Math.ceil(cd)+" s":"");}if(pullButton)pullButton.hidden=true;}
       if(s.ended){clearInterval(frame);frame=null;if(state==='detached'){create.disabled=false;link.hidden=true;status.textContent='Partie beendet – Mitspieler getrennt';}}
-      const svg=(s.game==="trust"?window.TrustView:s.game==="shadow"?window.ShadowView:arena?window.ArenaView:window.PixelView)?.render(s);
-      if(svg && view.ownerDocument){view.replaceChildren(svg);}else view.textContent=(s.game==="trust"?window.TrustView:s.game==="shadow"?window.ShadowView:arena?window.ArenaView:window.PixelView)?.summary(s)||'';
+      drawMatchView(s);
     }});start.disabled=role!=='host';
   }
   const guestColor=panel.querySelector("[data-guest-color]");
@@ -814,10 +819,7 @@
           pullButton.hidden = s.game !== 'arena' || s.type !== 'coop';
           pullButton.disabled = !playable || pullButton.hidden || !!s.pull || s.pullReady?.[i] > s.clock;
         }
-        const renderer = s.game === 'trust' ? window.TrustView : s.game === 'shadow' ? window.ShadowView : s.game === 'arena' ? window.ArenaView : window.PixelView;
-        const svg = renderer?.render(s);
-        if (svg) view.replaceChildren(svg);
-        else view.textContent = renderer?.summary(s) || '';
+        drawMatchView(s);
       },
       onError() {
         if (current !== generation) return;
