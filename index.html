@@ -1200,9 +1200,13 @@
         font-weight: 650;
       }
       #onlineLobby {
+        --lobby-top: max(12px, env(safe-area-inset-top));
+        --lobby-bottom: max(12px, env(safe-area-inset-bottom));
+        position: fixed;
+        inset: var(--lobby-top) 0 auto;
         width: min(32rem, calc(100% - 24px));
-        max-height: calc(100dvh - 24px);
-        margin: auto;
+        max-height: calc(100dvh - var(--lobby-top) - var(--lobby-bottom));
+        margin: 0 auto;
         padding: 0;
         border: 1px solid #52637e;
         border-radius: 16px;
@@ -1230,6 +1234,7 @@
         min-height: 0;
         overflow: auto;
         overscroll-behavior: contain;
+        scrollbar-gutter: stable;
         padding: 12px;
       }
       #onlineLobby :is([data-join] form, [data-peer-settings], .lobby-fields, .lobby-actions) {
@@ -1676,13 +1681,13 @@
     </main>
     <script
       defer
-      src="./arcade-preferences.js?v=2.3.47"
+      src="./arcade-preferences.js?v=2.3.48"
       integrity="sha256-dkfgJcH9ZkNZKAs4K67GDH745DztRVWyHJV2/Ta/+Ho="
     ></script>
     <script
       defer
-      src="./arcade.js?v=2.3.47"
-      integrity="sha256-zgAEUeK7H1nQA3G5K1+zgxthpiKhc53dZzORtweOP84="
+      src="./arcade.js?v=2.3.48"
+      integrity="sha256-E40PyY2LWfePonCKMvILIKRDKJW/BzCMR2MbqnqjBbw="
       onerror="
         const status = document.getElementById('arcadeNotice');
         const message =

@@ -746,7 +746,7 @@ document.addEventListener('keydown', (e) => {
     else if (!e.repeat) move(e.key === 'ArrowLeft' ? -1 : 1);
   }
 });
-const VERSION = '2.3.47';
+const VERSION = '2.3.48';
 
 // Web Audio and sound effects
 const musicNodes = new Set();
