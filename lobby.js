@@ -63,7 +63,7 @@
     const renderer = s.game === 'trust' ? window.TrustView : s.game === 'shadow' ? window.ShadowView : s.game === 'arena' ? window.ArenaView : window.PixelView;
     const svg = renderer === window.PixelView
       ? renderer?.render(s, view.firstElementChild, pixelMovement?.lane)
-      : renderer?.render(s, view.firstElementChild, !!authorityClient && playable);
+      : renderer?.render(s, view.firstElementChild, !!authorityClient && (renderer === window.ArenaView || playable));
     if (!svg || !view.ownerDocument) view.textContent = renderer?.summary(s) || '';
     else if (svg !== view.firstElementChild) view.replaceChildren(svg);
   }

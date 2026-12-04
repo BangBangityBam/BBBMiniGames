@@ -30,9 +30,21 @@ function element(tag,attrs,parent,label){
  return node;
 }
 
-function render(s,previous,allowLocalMovement=false){
+function paintActor(actor,x,y){
+ actor.x=x;
+ actor.y=y;
+ actor.marker.setAttribute('cx',x);
+ actor.marker.setAttribute('cy',y);
+ if(actor.label){
+  actor.label.setAttribute('x',x);
+  actor.label.setAttribute('y',y+3.5);
+ }
+}
+
+function render(s,previous,online=false){
  if(!document.createElementNS)return null;
  let root=previous,board=boards.get(root);
+ if(board?.frame)cancelAnimationFrame(board.frame);
  if(!board||board.size!==s.size||board.cells.length!==s.cells.length){
   window.TrustView?.stopLocalMovement(previous);
   root=element('svg',{viewBox:'0 0 360 390',width:'100%',role:'img'});
@@ -55,19 +67,43 @@ function render(s,previous,allowLocalMovement=false){
  const {actors,caption:captionNode}=board;
  const expanded=s.players.length>2;
  const movement=window.TrustView;
- const localViewer=allowLocalMovement&&movement&&s.players[s.viewer]?.alive&&s.pull?.target!==s.viewer
+ const active=online&&!s.waitingForPlayers&&!s.ended&&s.count===0;
+ const localViewer=active&&movement&&s.players[s.viewer]?.alive&&s.pull?.target!==s.viewer
   &&Number.isFinite(s.speed)&&s.speed>0?s.viewer:null;
  const ability=s.abilities[s.viewer];
  // Jump and Swap change the authoritative position independently of held input.
  const relocation=ability?.skill==='jump'||ability?.skill==='swapEnemy'?ability.readyAt:0;
  if(localViewer===null||board.relocation!==relocation)movement?.stopLocalMovement(root);
  board.relocation=relocation;
+
+ const now=performance.now();
+ const previousSnapshot=board.snapshot;
+ const gap=previousSnapshot?now-board.receivedAt:0;
+ const duration=active&&gap>0&&gap<=320?Math.min(160,gap):0;
+ const previousActors=board.positions;
+ const positions=new Map(), animated=[];
+ board.snapshot=active?s:null;
+ board.receivedAt=now;
+ board.positions=positions;
+ board.frame=0;
+ function place(key,marker,label,position,continuous){
+  const prior=continuous&&duration>0?previousActors?.get(key):null;
+  const actor={marker,label,fromX:prior?.x??position.x,fromY:prior?.y??position.y,toX:position.x,toY:position.y};
+  paintActor(actor,actor.fromX,actor.fromY);
+  positions.set(key,actor);
+  if(actor.fromX!==actor.toX||actor.fromY!==actor.toY)animated.push(actor);
+ }
+
  actors.replaceChildren();
  for(const a of s.abilities){
   if(a.zone&&a.zone.until>s.clock)element('circle',{cx:a.zone.x,cy:a.zone.y,r:a.zone.radius,fill:'#4ade8055',stroke:'#4ade80'},actors);
  }
- for(const b of s.bots){
-  element('circle',{cx:b.x,cy:b.y,r:6,fill:teamColors[b.team]??(b.ally?'#86efac':'#ef4444')},actors);
+ // Bots have no stable IDs in snapshots. Reset after a removal or a swap.
+ const sameBots=previousSnapshot?.bots.length===s.bots.length&&!s.abilities.some((ability,i)=>
+  ability.skill==='swapEnemy'&&ability.readyAt!==previousSnapshot.abilities[i]?.readyAt);
+ for(const [i,b] of s.bots.entries()){
+  const marker=element('circle',{r:6,fill:teamColors[b.team]??(b.ally?'#86efac':'#ef4444')},actors);
+  place('bot'+i,marker,null,b,sameBots);
  }
  function drawPlayer(i){
   const p=s.players[i];
@@ -90,8 +126,13 @@ function render(s,previous,allowLocalMovement=false){
    }
    movement.trackLocalPlayer(root,marker,p,label,s.speed);
   }else{
-   element('circle',{cx:p.x,cy:p.y,...markerStyle},actors);
-   if(expanded)element('text',{x:p.x,y:p.y+3.5,...labelStyle},actors,String(i+1));
+   const marker=element('circle',markerStyle,actors);
+   const label=expanded?element('text',labelStyle,actors,String(i+1)):null;
+   const ability=s.abilities[i];
+   const relocated=(ability?.skill==='jump'||ability?.skill==='swapEnemy')
+    &&ability.readyAt!==previousSnapshot?.abilities[i]?.readyAt;
+   const continuous=i!==s.viewer&&p.protectedUntil===previousSnapshot?.players[i]?.protectedUntil&&!relocated;
+   place('player'+i,marker,label,p,continuous);
   }
  }
  for(const [i] of s.players.entries())if(!expanded||i!==s.viewer)drawPlayer(i);
@@ -102,6 +143,16 @@ function render(s,previous,allowLocalMovement=false){
  const fontSize=expanded?'13':'10';
  if(captionNode.getAttribute('font-size')!==fontSize)captionNode.setAttribute('font-size',fontSize);
  if(captionNode.textContent!==caption)captionNode.textContent=caption;
+ if(animated.length){
+  function animate(time){
+   board.frame=0;
+   if(!root.isConnected)return;
+   const mix=Math.max(0,Math.min(1,(time-now)/duration));
+   for(const a of animated)paintActor(a,a.fromX+(a.toX-a.fromX)*mix,a.fromY+(a.toY-a.fromY)*mix);
+   if(mix<1)board.frame=requestAnimationFrame(animate);
+  }
+  board.frame=requestAnimationFrame(animate);
+ }
  return root;
 }
 
