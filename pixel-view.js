@@ -11,24 +11,87 @@ function result(s){
  return s.winners?.includes(s.viewer)?'Du teilst den Sieg':'Gleichstand';
 }
 function summary(s){return boards(s).map(([i,b])=>`Spieler ${i+1} | ${b.score} Punkte${b.alive?'':' | Ausgeschieden'}${b.shield>0?' | Schutz':''}\n`+b.rows.slice(0,12).reverse().map((g,j)=>Array.from({length:7},(_,x)=>j===11&&x===b.player?'●':g>=0&&g!==x?'■':'·').join(' ')).join('\n')).join('\n\n')+(s.type==='coop'?'\nLeben: '+s.lives:'')+(s.teamScore===undefined?'':' | Team: '+s.teamScore)+(s.count>0?' | Start: '+Math.ceil(s.count):'')+(s.remaining!=null?' | Zeit: '+Math.ceil(s.remaining)+' s':'')+(s.ended?' | '+result(s):'');}
-function render(s){
- if(!document.createElementNS)return null;
- const el=(tag,attrs,parent,label)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label!==undefined)n.textContent=label;if(parent)parent.appendChild(n);return n;};
- const width=s.board?156:304;
- const root=el('svg',{viewBox:`0 0 ${width} 310`,width:'100%',role:'img','aria-label':summary(s)});
- for(const [column,[i,b]] of boards(s).entries()){
- const x=8+column*148;el('text',{x,y:12,fill:'currentColor','font-size':10},root,`Spieler ${i+1}: ${b.score}`);
- const board=s.variant==='rotation'?el('g',{transform:`translate(${x+70} 140) rotate(${s.angle||0}) scale(.48) translate(${-x-70} -140)`},root):root;
- el('rect',{x,y:20,width:140,height:240,fill:'#101827',rx:3},board);
- const playerColor=/^#[0-9a-f]{6}$/i.test(b.playerColor||'')?b.playerColor:i?'#f6c65b':'#55e5e5';
- const sprite=(cx,cy,attrs={})=>el('circle',{cx,cy,r:7,fill:playerColor,...attrs},board);
- const offset=Number.isFinite(b.offset)?Math.max(0,Math.min(1,b.offset))*20:0;
- for(let j=0;j<13;j++)for(let c=0;c<7;c++){const gap=b.rows[j];const rawTop=20+(11-j)*20+1+offset;const top=Math.max(20,rawTop);const height=Math.min(rawTop+18,260)-top;const v=b.rowVisual?.[j],obs=gap>=0&&gap!==c;if(height>0){el('rect',{x:x+c*20+1,y:top,width:18,height,fill:obs?'#080b10':v?.hidden?playerColor:v?.color||'#202c40',stroke:obs?'#cbd5e1':'#888','stroke-width':.5,rx:2},board);if(v?.hidden&&!obs&&height>=14)sprite(x+c*20+10,top+9);}}
- if(b.alive)sprite(x+b.player*20+10,250,{stroke:b.shield>0||b.armed||b.protectedRow?'white':'none','stroke-width':2,opacity:b.shield>0&&Math.floor(b.shield*8)%2!==0?.25:1});
- else el('text',{x:x+70,y:142,'text-anchor':'middle',fill:'white','font-size':12},root,'Ausgeschieden');
+const layouts=new WeakMap();
+
+function update(node,attrs){
+ for(const [key,value] of Object.entries(attrs)){
+  const text=String(value);
+  if(node.getAttribute(key)!==text)node.setAttribute(key,text);
  }
- el('text',{x:width/2,y:278,'text-anchor':'middle',fill:'currentColor','font-size':12},root,s.type==='coop'?`Leben: ${s.lives}`+(s.teamScore===undefined?'':` · Team: ${s.teamScore}`):'VERSUS');
- el('text',{x:width/2,y:297,'text-anchor':'middle',fill:'currentColor','font-size':12},root,s.ended?result(s):s.count>0?`Start: ${Math.ceil(s.count)}`:s.remaining!=null?`Zeit: ${Math.ceil(s.remaining)} s`:s.variant==='reverse'?'Umkehrmodus':s.variant==='rotation'?'Random Rotation':'');return root;
+}
+
+function element(tag,attrs,parent){
+ const node=document.createElementNS(ns,tag);
+ update(node,attrs);
+ if(parent)parent.appendChild(node);
+ return node;
+}
+
+function createBoard(root,column){
+ const x=8+column*148;
+ const score=element('text',{x,y:12,fill:'currentColor','font-size':10},root);
+ const field=element('g',{},root);
+ element('rect',{x,y:20,width:140,height:240,fill:'#101827',rx:3},field);
+ const tiles=Array.from({length:91},(_,i)=>({
+  node:element('rect',{x:x+i%7*20+1,width:18,'stroke-width':.5,rx:2},field),
+ }));
+ const decorations=element('g',{},field);
+ const player=element('circle',{cy:250,r:7,'stroke-width':2},field);
+ const eliminated=element('text',{x:x+70,y:142,'text-anchor':'middle',fill:'white','font-size':12},root);
+ eliminated.textContent='Ausgeschieden';
+ return {x,score,field,tiles,decorations,player,eliminated};
+}
+
+function render(s,previous){
+ if(!document.createElementNS)return null;
+ const visibleBoards=boards(s),width=s.board?156:304;
+ let root=previous,layout=layouts.get(root);
+ if(!layout||layout.width!==width||layout.columns.length!==visibleBoards.length){
+  root=element('svg',{viewBox:`0 0 ${width} 310`,width:'100%',role:'img'});
+  const columns=visibleBoards.map((_,index)=>createBoard(root,index));
+  const footer=element('text',{x:width/2,y:278,'text-anchor':'middle',fill:'currentColor','font-size':12},root);
+  const phase=element('text',{x:width/2,y:297,'text-anchor':'middle',fill:'currentColor','font-size':12},root);
+  layout={width,columns,footer,phase};
+  layouts.set(root,layout);
+ }
+ update(root,{'aria-label':summary(s)});
+ for(const [column,[i,b]] of visibleBoards.entries()){
+  const {x,score,field,tiles,decorations,player,eliminated}=layout.columns[column];
+  const scoreLabel=`Spieler ${i+1}: ${b.score}`;
+  if(score.textContent!==scoreLabel)score.textContent=scoreLabel;
+  if(s.variant==='rotation'){
+   update(field,{transform:`translate(${x+70} 140) rotate(${s.angle||0}) scale(.48) translate(${-x-70} -140)`});
+  }else field.removeAttribute('transform');
+  const playerColor=/^#[0-9a-f]{6}$/i.test(b.playerColor||'')?b.playerColor:i?'#f6c65b':'#55e5e5';
+  const offset=Number.isFinite(b.offset)?Math.max(0,Math.min(1,b.offset))*20:0;
+  for(let j=0;j<13;j++){
+   const gap=b.rows[j],visual=b.rowVisual?.[j];
+   const rawTop=20+(11-j)*20+1+offset;
+   const y=Math.max(20,rawTop),height=Math.min(rawTop+18,260)-y;
+   for(let c=0;c<7;c++){
+    const tile=tiles[j*7+c],obstacle=gap>=0&&gap!==c;
+    const hiddenSprite=visual?.hidden&&!obstacle&&height>=14;
+    if(height>0){
+     update(tile.node,{display:'inline',y,height,
+      fill:obstacle?'#080b10':visual?.hidden?playerColor:visual?.color||'#202c40',
+      stroke:obstacle?'#cbd5e1':'#888'});
+    }else update(tile.node,{display:'none'});
+    if(hiddenSprite){
+     tile.sprite??=element('circle',{cx:x+c*20+10,r:7},decorations);
+     update(tile.sprite,{display:'inline',cy:y+9,fill:playerColor});
+    }else if(tile.sprite)update(tile.sprite,{display:'none'});
+   }
+  }
+  update(player,{display:b.alive?'inline':'none',cx:x+b.player*20+10,fill:playerColor,
+   stroke:b.shield>0||b.armed||b.protectedRow?'white':'none',
+   opacity:b.shield>0&&Math.floor(b.shield*8)%2!==0?.25:1});
+  update(eliminated,{display:b.alive?'none':'inline'});
+ }
+ const footer=s.type==='coop'?`Leben: ${s.lives}`+(s.teamScore===undefined?'':` · Team: ${s.teamScore}`):'VERSUS';
+ const phase=s.ended?result(s):s.count>0?`Start: ${Math.ceil(s.count)}`:s.remaining!=null?`Zeit: ${Math.ceil(s.remaining)} s`:s.variant==='reverse'?'Umkehrmodus':s.variant==='rotation'?'Random Rotation':'';
+ if(layout.footer.textContent!==footer)layout.footer.textContent=footer;
+ if(layout.phase.textContent!==phase)layout.phase.textContent=phase;
+ return root;
 }
 window.PixelView={render,summary};
 })();

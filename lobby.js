@@ -60,7 +60,7 @@
   const start=panel.querySelector('[data-start]'), mode=panel.querySelector('[data-mode]'), view=panel.querySelector('[data-view]');
   function drawMatchView(s) {
     const renderer = s.game === 'trust' ? window.TrustView : s.game === 'shadow' ? window.ShadowView : s.game === 'arena' ? window.ArenaView : window.PixelView;
-    const svg = s.game === 'arena' ? renderer?.render(s, view.firstElementChild) : renderer?.render(s);
+    const svg = renderer?.render(s, view.firstElementChild);
     if (!svg || !view.ownerDocument) view.textContent = renderer?.summary(s) || '';
     else if (svg !== view.firstElementChild) view.replaceChildren(svg);
   }
