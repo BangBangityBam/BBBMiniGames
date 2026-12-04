@@ -1233,7 +1233,8 @@ html:has(.character-play:not([hidden])) {
 }
 #screen .character-players [aria-pressed='true'] {
   border-color: var(--accent, #70e6bd);
-  background: var(--panel2, #263348);
+  background: color-mix(in srgb, var(--accent, #70e6bd) 18%, var(--panel, #263348));
+  color: var(--fg, #fff);
 }
 #screen .character-players img,
 #screen .character-preview img {
