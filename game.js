@@ -746,7 +746,7 @@ document.addEventListener('keydown', (e) => {
     else if (!e.repeat) move(e.key === 'ArrowLeft' ? -1 : 1);
   }
 });
-const VERSION = '2.3.44';
+const VERSION = '2.3.45';
 
 // Web Audio and sound effects
 const musicNodes = new Set();
@@ -1049,12 +1049,18 @@ function editPixel(x, y) {
     return;
   }
   let b = +document.querySelector('#brush').value;
+  const color = tool === 'erase' ? null : ink.value;
+  const mirror = (tool === 'brush' || tool === 'erase') &&
+    document.querySelector('#mirror24')?.checked;
   for (let dy = 0; dy < b; dy++)
     for (let dx = 0; dx < b; dx++) {
       let xx = x + dx - Math.floor(b / 2),
         yy = y + dy - Math.floor(b / 2);
-      if (xx >= 0 && yy >= 0 && xx < edN && yy < edN)
-        ed[yy * edN + xx] = tool === 'erase' ? null : ink.value;
+      if (xx >= 0 && yy >= 0 && xx < edN && yy < edN) {
+        const row = yy * edN;
+        ed[row + xx] = color;
+        if (mirror) ed[row + edN - 1 - xx] = color;
+      }
     }
 }
 function renderEditor() {
@@ -9738,17 +9744,6 @@ function png24() {
   a.href = c.toDataURL('image/png');
   a.click();
 }
-const edit24 = editPixel;
-editPixel = function (x, y) {
-  edit24(x, y);
-  const tool = document.querySelector('#tool').value;
-  if (
-    document.querySelector('#mirror24')?.checked &&
-    ['brush', 'erase'].includes(tool) &&
-    x !== edN - 1 - x
-  )
-    edit24(edN - 1 - x, y);
-};
 const open24 = openEditor;
 openEditor = function (i) {
   open24(i);
