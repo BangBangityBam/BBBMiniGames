@@ -747,7 +747,7 @@ document.addEventListener('keydown', (e) => {
     else if (!e.repeat) move(e.key === 'ArrowLeft' ? -1 : 1);
   }
 });
-const VERSION = '2.3.73';
+const VERSION = '2.3.74';
 
 // Web Audio and sound effects
 const musicNodes = new Set();
@@ -11475,12 +11475,21 @@ show = function(p) {
 
 // Central character entry: reuse the existing editor, with a direct return to the arcade.
 const centralShow55 = show;
+const characterPlay = document.querySelector('.character-play');
 show = function(p) {
   if (arcadeCharacterPage && p === 'menu') {
     location.href = './index.html';
     return;
   }
   centralShow55(p);
+  if (characterPlay) {
+    characterPlay.hidden = p !== 'characters';
+    if (p === 'characters') {
+      const label = window.arcadeUi.translate('Spielen');
+      characterPlay.textContent = label;
+      characterPlay.setAttribute('aria-label', label + ' · Pixel Rush');
+    }
+  }
   if (p === 'characters') {
     try {
       const avatar = skinImage(oldSkin(), cfg.color);
@@ -11499,7 +11508,10 @@ if (arcadeCharacterPage) {
   document.title = 'Mini Arcade · ' + window.arcadeUi.translate('Charaktere');
   show('characters');
 }
-else if (page === 'menu') show('menu');
+else if (page === 'menu') {
+  const play = new URLSearchParams(location.search).get('play') === '1';
+  show(play ? 'modes' : 'menu');
+}
 
 // Keep the second player's selection linked to the editable catalogue.
 function secondAvatarSelection55() {
