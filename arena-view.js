@@ -43,29 +43,50 @@ function paintActor(actor,x,y){
  actor.node.setAttribute('transform',`translate(${x} ${y})`);
 }
 
+function createGrid(root,size,count){
+ const unit=360/size;
+ const tile=unit-1;
+ const paths=Array.from({length:count},(_,i)=>
+  `M${i%size*unit} ${Math.floor(i/size)*unit}h${tile}v${tile}h${-tile}z`);
+ const layers=cellColors.map(fill=>element('path',{fill},root));
+ layers[0].setAttribute('d',paths.join(' '));
+ return {paths,layers,states:[]};
+}
+
+function paintGrid(grid,cells){
+ let dirty=false;
+ for(let i=0;i<cells.length;i++){
+  const state=cells[i].state;
+  if(grid.states[i]===state)continue;
+  grid.states[i]=state;
+  dirty=true;
+ }
+ if(!dirty)return;
+ const warning=[],holes=[];
+ for(let i=0;i<grid.states.length;i++){
+  if(grid.states[i]===1)warning.push(grid.paths[i]);
+  if(grid.states[i]===2)holes.push(grid.paths[i]);
+ }
+ update(grid.layers[1],{d:warning.join(' ')});
+ update(grid.layers[2],{d:holes.join(' ')});
+}
+
 function render(s,previous,online=false){
  if(!document.createElementNS)return null;
  let root=previous,board=boards.get(root);
  if(board?.frame)cancelAnimationFrame(board.frame);
- if(!board||board.size!==s.size||board.cells.length!==s.cells.length){
+ if(!board||board.size!==s.size||board.count!==s.cells.length){
   window.TrustView?.stopLocalMovement(previous);
   root=element('svg',{viewBox:'0 0 360 390',width:'100%',role:'img'});
-  const unit=360/s.size;
-  const cells=s.cells.map((_,i)=>element('rect',{
-   x:i%s.size*unit,y:Math.floor(i/s.size)*unit,width:unit-1,height:unit-1
-  },root));
+  const grid=createGrid(root,s.size,s.cells.length);
   const actors=element('g',{},root);
   const caption=element('text',{x:180,y:380,'text-anchor':'middle',fill:'currentColor'},root);
-  board={size:s.size,cells,states:[],actors,caption,actorNodes:new Map()};
+  board={size:s.size,count:s.cells.length,grid,actors,caption,actorNodes:new Map()};
   boards.set(root,board);
  }
  const label=summary(s);
  if(root.getAttribute('aria-label')!==label)root.setAttribute('aria-label',label);
- for(const [i,{state}] of s.cells.entries()){
-  if(board.states[i]===state)continue;
-  board.cells[i].setAttribute('fill',String(cellColors[state]));
-  board.states[i]=state;
- }
+ paintGrid(board.grid,s.cells);
  const {actors,caption:captionNode}=board;
  const expanded=s.players.length>2;
  const movement=window.TrustView;
