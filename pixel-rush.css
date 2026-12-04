@@ -254,6 +254,28 @@ input[type='color'] {
   margin: 12px auto;
   border: 1px solid black;
 }
+.editor-tools {
+  touch-action: manipulation;
+}
+.editor-mirror,
+.editor-tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.editor-mirror {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 8px auto;
+  padding: 0 8px;
+  cursor: pointer;
+}
+.editor-tool-row + .editor-tool-row {
+  margin-top: 8px;
+}
 html[data-theme='light'] body {
   background: #f5f7fb;
   color: #172033;

@@ -746,7 +746,7 @@ document.addEventListener('keydown', (e) => {
     else if (!e.repeat) move(e.key === 'ArrowLeft' ? -1 : 1);
   }
 });
-const VERSION = '2.3.43';
+const VERSION = '2.3.44';
 
 // Web Audio and sound effects
 const musicNodes = new Set();
@@ -9755,7 +9755,25 @@ openEditor = function (i) {
   const tool = document.querySelector('#tool');
   if (!tool) return;
   const panel = document.createElement('div');
-  panel.innerHTML = `<label>${L('Spiegeln beim Zeichnen', 'Mirror drawing')} <input id=mirror24 type=checkbox></label><button onclick="transform24('rotate')">↻ 90°</button><button onclick="transform24('horizontal')">↔</button><button onclick="transform24('vertical')">↕</button><label>${L('Farbe ersetzen', 'Replace color')} <input id=replace24 type=color></label><button onclick="replace24()">${L('Ersetzen', 'Replace')}</button><button onclick="png24()">PNG</button>`;
+  panel.className = 'editor-tools';
+  panel.innerHTML = `
+    <label class="editor-mirror" for="mirror24">
+      <input id="mirror24" type="checkbox">
+      ${L('Spiegeln beim Zeichnen', 'Mirror drawing')}
+    </label>
+    <div class="editor-tool-row">
+      <button type="button" onclick="transform24('rotate')">↻ 90°</button>
+      <button type="button" onclick="transform24('horizontal')"
+        aria-label="${L('Horizontal spiegeln', 'Flip horizontally')}">↔</button>
+      <button type="button" onclick="transform24('vertical')"
+        aria-label="${L('Vertikal spiegeln', 'Flip vertically')}">↕</button>
+    </div>
+    <div class="editor-tool-row">
+      <span id="replaceColorCaption">${L('Farbe ersetzen', 'Replace color')}</span>
+      <input id="replace24" type="color" aria-labelledby="replaceColorCaption">
+      <button type="button" onclick="replace24()">${L('Ersetzen', 'Replace')}</button>
+    </div>
+    <button type="button" onclick="png24()">PNG</button>`;
   tool.parentElement.after(panel);
 };
 
