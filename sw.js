@@ -1,17 +1,17 @@
-const VERSION = '2.3.68';
+const VERSION = '2.3.69';
 const scope = new URL(self.registration.scope);
 const prefix = 'mini-arcade-v1:' + scope.pathname + ':';
 const CACHE = prefix + VERSION;
 const DIGESTS = {
-  "./arcade-appearance.css?v=2.3.68": "e4e2d19898611c2c6cd92b9dbe81bc875d5f60b8117156cbb56676c32e5b5fb2",
-  "./arcade-appearance.js?v=2.3.68": "d864dd304c789cb04461e9eebd4119eae6869d07ee36cfb000d10d42d54da368",
+  "./arcade-appearance.css?v=2.3.69": "e4e2d19898611c2c6cd92b9dbe81bc875d5f60b8117156cbb56676c32e5b5fb2",
+  "./arcade-appearance.js?v=2.3.69": "d864dd304c789cb04461e9eebd4119eae6869d07ee36cfb000d10d42d54da368",
   "./authority-config.js": "a2f816e0dc936c904a0a45325e7411d5977aaf45233d5c3c78794ece9d79a8e0",
   "./authority-client.js": "7f9c71d39726f12df1ed9815e446d6b73b70272ac10b1597e800f0cbc5b5d1f3",
   "./trust-view.js": "7e0feeab0cd063eb21a9df6551613e48bd82c9601aa4484312abdbff916e340b",
   "./shadow-view.js": "0b0ea30a9a34756f68c3cd6c734203cd27e7f268748aeb1af1c51afc8a6ede79",
   "./arena-view.js": "f09bf69cc9c33782b3c885600d6b69642cccec33ba6833add7a6b73ed495c01a",
   "./arena-online.js": "79eba809860180b48b155c044094a91e1364e603f91822be350a294aa7ac2f9e",
-  "./pixel-view.js": "4f25b44f3c99d96558aee80698c6d34671beb5a67307081dd097faaa35ea5d02",
+  "./pixel-view.js": "cc089434ddda213377fdaaf4342546068d7626a15d5790ae25a45ea662ecfb27",
   "./shadow-online.js": "f88eb5d29c863c4364fab1a9618e2fca1478951221288b8450d5ebc414a8f1d4",
   "./trust-online.js": "497026c2c25211a09512f8463d18b33faf2f0194bb03bf33e8551d45c2188de4",
   "./match-network.js": "d5b3fa7892b31b9015f821c345146ce131ca8ba60d7325b6ba9b5eff5a5e39a0",
@@ -20,19 +20,19 @@ const DIGESTS = {
   "./rtc-online.js": "dac96fc67453125fb25024032cd1bded6ec90430b573b0c204b1522facf2cec4",
   "./lobby.js": "5538578e95ff03ef7c98e79edc20db2c71a0204772c94e4dd5a716ce39df16bc",
 
-  "./index.html": "c089f278174bcde7a8644b79f8a8ab64a8dd719446bbbe27311ef9687e575266",
-  "./pixel-rush.html": "3e0c0b195c06804dd275ad9c1c75ef6aac2c0b7af23db38e820cfa5e96cca6b4",
-  "./characters.html": "f90ea7db0b1823ab8d7505c658b55b38e3e94868aecb1dc9a44463eb9bd889a2",
-  "./repair.html": "3e6803b73743e8cb4e83af0d8ae590bfad38c303a64c4ad696e45a64814d67bb",
+  "./index.html": "bba7fc6e5a30f44d7f6fb54a9002b6985a7afa36411b92a3a6595b6fc568a303",
+  "./pixel-rush.html": "acef4a00d1f3e45473962d9037e16a2fa16653d5359795d9448acd984913f791",
+  "./characters.html": "f2c5e4a437eaac2c6adce5e8912d0d6d05373bfe793b9541357c9da54ba1bd49",
+  "./repair.html": "95309d606866a58dc1722634d23ec8be7312e81249d04e13133abc19f94d01a4",
   "./pixel-rush-menu.webp": "08f942bb4e15c5cc3030fc0eda5978484d832a747298586ddc271da984aebec1",
   "./manifest.json": "273040fbbe9d504e98cf75e7b57c49d14a72e26f763617ae62402cb1538d1c2f",
   "./icon-192.png": "e9a5d552266a64db0c75beddcbb83b1344394170ef84cd5257e9d7349493e4d4",
   "./icon-512.png": "80dbdba41e4aa91bee83986037ccebf83367533def6bdd0e34db63c6bb043957",
-  "./pixel-rush.css?v=2.3.68": "b1ad9f1440fc400b7ceec77a240b765cde37a376bd195664e9d3a99134b9dded",
-  "./arcade.js?v=2.3.68": "81647332c6613b1a401652ddd838d9ea73d499cc9783fd3abeafd809ffe5d7cf",
-  "./arcade-preferences.js?v=2.3.68": "7647e025c1fd664359280b382baec60c7ef8e43ced4555b21c9576fd36bff87a",
-  "./startup37.js?v=2.3.68": "34e81f0a7d0b5885c6865083774fd55136582353e2a1f247693f8d7a510f64aa",
-  "./game.js?v=2.3.68": "2d15cffae2e3092abbe2a3b9e9f1dd74d480f2f9f06149ece22c1b46276d832a"
+  "./pixel-rush.css?v=2.3.69": "b1ad9f1440fc400b7ceec77a240b765cde37a376bd195664e9d3a99134b9dded",
+  "./arcade.js?v=2.3.69": "939e08a72b0ffe69ab8700c6d06cf76a905fb830a26cad1a0268118718e259e5",
+  "./arcade-preferences.js?v=2.3.69": "7647e025c1fd664359280b382baec60c7ef8e43ced4555b21c9576fd36bff87a",
+  "./startup37.js?v=2.3.69": "493a7689f8a4876bea15c128bfd23d288c06c5ff6f717a2bf26889669531cd95",
+  "./game.js?v=2.3.69": "b337b9fc5a790d4b1a09b7cb10e644ecefd66516d1e904fd660bb1d27b35d1a1"
 };
 const urlFor = (path) => new URL(path, scope).href;
 const assets = new Map(Object.entries(DIGESTS).map(([path, digest]) => [urlFor(path), digest]));

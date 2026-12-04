@@ -65,17 +65,36 @@ function predictedProgress(motion,time){
  return Math.min(motion.limit,motion.start+elapsed*motion.rate);
 }
 
+function compositorMotion(board){
+ const {rows,motion,rowScore}=board;
+ if(!rows.animate)return false;
+ const transform=progress=>`translateY(${(progress-rowScore)*20}px)`;
+ if(board.animation){
+  board.animation.cancel();
+  board.animation=null;
+ }
+ if(!motion)return false;
+ const end=predictedProgress(motion,motion.receivedAt+snapshotTimeout);
+ const duration=(end-motion.start)/motion.rate;
+ rows.style.transform=transform(end);
+ if(duration<=0)return true;
+ // Let the browser move the rows even when the main thread is briefly busy.
+ board.animation=rows.animate([{transform:transform(motion.start)},{transform:transform(end)}],{duration,fill:'backwards'});
+ board.animation.startTime=motion.receivedAt;
+ return true;
+}
+
 function scheduleFall(root,layout){
- if(layout.frame||!layout.columns.some(board=>board.motion))return;
+ if(layout.frame||!layout.columns.some(board=>board.motion&&!board.animation))return;
  function fall(time){
   layout.frame=0;
   if(!root.isConnected)return;
   for(const board of layout.columns){
-   if(!board.motion)continue;
+   if(!board.motion||board.animation)continue;
    showRowOffset(board,predictedProgress(board.motion,time));
    if(time-board.motion.receivedAt>=snapshotTimeout)board.motion=null;
   }
-  if(layout.columns.some(board=>board.motion))layout.frame=requestAnimationFrame(fall);
+  if(layout.columns.some(board=>board.motion&&!board.animation))layout.frame=requestAnimationFrame(fall);
  }
  layout.frame=requestAnimationFrame(fall);
 }
@@ -119,9 +138,11 @@ function render(s,previous,localLane){
    // server differences through velocity, so a correction never stops the rows.
    const correction=Math.max(-rate*.35,Math.min(rate*.35,(progress-start)/180));
    board.motion={start,rate:rate+correction,receivedAt:now,limit:progress+maxPrediction};
-   showRowOffset(board,start);
+   if(!compositorMotion(board))showRowOffset(board,start);
   }else{
    board.motion=null;
+   compositorMotion(board);
+   board.rows.style.removeProperty('transform');
    showRowOffset(board,progress);
   }
   for(let j=0;j<tileRowCount;j++){
