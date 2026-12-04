@@ -58,9 +58,12 @@
   let authorityStop, authorityClient, friendLobby, rtc, enrollment, resumeTransport, generation=0, match, frame;
   let lobbyState, rulesRevision = null, lobbyWritePending = false, lobbyWrite = 0;
   const start=panel.querySelector('[data-start]'), mode=panel.querySelector('[data-mode]'), view=panel.querySelector('[data-view]');
+  let pixelMovement;
   function drawMatchView(s) {
     const renderer = s.game === 'trust' ? window.TrustView : s.game === 'shadow' ? window.ShadowView : s.game === 'arena' ? window.ArenaView : window.PixelView;
-    const svg = renderer?.render(s, view.firstElementChild, !!authorityClient && playable);
+    const svg = renderer === window.PixelView
+      ? renderer?.render(s, view.firstElementChild, pixelMovement?.lane)
+      : renderer?.render(s, view.firstElementChild, !!authorityClient && playable);
     if (!svg || !view.ownerDocument) view.textContent = renderer?.summary(s) || '';
     else if (svg !== view.firstElementChild) view.replaceChildren(svg);
   }
@@ -102,13 +105,56 @@
   }
   function hold(k,on){if(!arena||!playable)return;if(on)held.add(k);else held.delete(k);direction();if(held.size&&!movementTimer)movementTimer=setInterval(direction,80);if(!held.size){clearInterval(movementTimer);movementTimer=null;}}
   pullButton?.addEventListener("click",()=>{if(playable&&!pullButton.disabled)input("pull");});
-  function controls(enabled){playable=enabled;if(!enabled){held.clear();clearInterval(movementTimer);movementTimer=null;window.TrustView?.stopLocalMovement(view.firstElementChild);}for(const k of ["up","down"]){const b=panel.querySelector(`[data-${k}]`);if(b){b.hidden=!arena;b.disabled=!enabled;}}if(pullButton&&!enabled)pullButton.disabled=true;if(skillButton&&!enabled)skillButton.disabled=true;for(const d of [-1,1]){const b=panel.querySelector(d===-1?'[data-left]':'[data-right]');if(b)b.disabled=!enabled;}}
-  function move(d){if(!arena&&playable&&(authorityClient||state==='paired'||state==='detached'))input('move',{direction:d});}
+  function controls(enabled){
+    playable=enabled;
+    if(!enabled){
+      if(pixelMovement)window.PixelView?.showLocalLane(view.firstElementChild,pixelMovement.confirmed);
+      pixelMovement=null;
+      held.clear();
+      clearInterval(movementTimer);
+      movementTimer=null;
+      window.TrustView?.stopLocalMovement(view.firstElementChild);
+    }
+    for(const k of ["up","down"]){const b=panel.querySelector(`[data-${k}]`);if(b){b.hidden=!arena;b.disabled=!enabled;}}
+    if(pullButton&&!enabled)pullButton.disabled=true;
+    if(skillButton&&!enabled)skillButton.disabled=true;
+    for(const d of [-1,1]){const b=panel.querySelector(d===-1?'[data-left]':'[data-right]');if(b)b.disabled=!enabled;}
+  }
+  function move(d) {
+    if (arena || !playable) return;
+    const prediction = pixelMovement;
+    if (!prediction) {
+      if (authorityClient || state === 'paired' || state === 'detached') input('move', {direction:d});
+      return;
+    }
+    prediction.lane = Math.max(0, Math.min(6, prediction.lane + (prediction.reverse ? -d : d)));
+    window.PixelView?.showLocalLane(view.firstElementChild, prediction.lane);
+    prediction.pending++;
+    authorityClient.input({kind:'move', direction:d}).then(accepted => {
+      if (!accepted && pixelMovement === prediction) {
+        prediction.lane = prediction.confirmed;
+        window.PixelView?.showLocalLane(view.firstElementChild, prediction.lane);
+      }
+    }).catch(() => {
+      if (pixelMovement === prediction) controls(false);
+    }).finally(() => {
+      prediction.pending--;
+      prediction.settledAt = performance.now();
+    });
+  }
   controls(false);
   skillButton?.addEventListener('click',()=>{if(playable&&!skillButton.disabled&&(authorityClient||state==='paired'||state==='detached'))input('skill');});
   function arenaNumber(key,min,max,fallback){const n=Number(panel.querySelector(`[data-arena-${key}]`)?.value);return Number.isInteger(n)&&n>=min&&n<=max?n:fallback;}
   if(start){start.addEventListener('click',()=>{if(!match||start.disabled||role!=='host'||state!=='paired')return;if(panel.querySelector("[data-game]")?.value==="trust"){const type=panel.querySelector("[data-trust-type]").value;start.disabled=true;match.requestStart({game:"trust",type,variant:panel.querySelector("[data-trust-variant]").value,difficulty:Number(panel.querySelector("[data-trust-difficulty]").value),custom:!!panel.querySelector("[data-trust-custom]")?.checked,speed:panel.querySelector("[data-trust-custom]")?.checked?Math.max(80,Math.min(200,Number(panel.querySelector("[data-trust-speed]")?.value)||130)):130,frequency:panel.querySelector("[data-trust-frequency]")?.value||"Mittel",fake:panel.querySelector("[data-trust-fake]")?.checked??true,reverse:panel.querySelector("[data-trust-reverse]")?.checked??true,swap:panel.querySelector("[data-trust-swap]")?.checked??true,illusion:panel.querySelector("[data-trust-illusion]")?.checked??true,skills:[0,1].map(i=>type==="coop"?"focus":panel.querySelector(`[data-trust-skill${i}]`).value)});return;}if(panel.querySelector("[data-game]")?.value==="shadow"){start.disabled=true;match.requestStart({game:"shadow",type:panel.querySelector("[data-shadow-type]").value,variant:panel.querySelector("[data-shadow-variant]").value,difficulty:Number(panel.querySelector("[data-shadow-difficulty]").value),custom:!!panel.querySelector("[data-shadow-custom]")?.checked,delay:panel.querySelector("[data-shadow-custom]")?.checked?Number(panel.querySelector("[data-shadow-delay]").value):10,shadowCount:panel.querySelector("[data-shadow-custom]")?.checked?Number(panel.querySelector("[data-shadow-count]").value):3,obstacles:!!panel.querySelector("[data-shadow-obstacles]")?.checked,laser:!!panel.querySelector("[data-shadow-laser]")?.checked,zones:!!panel.querySelector("[data-shadow-zones]")?.checked,skills:[0,1].map(i=>panel.querySelector(`[data-shadow-skill${i}]`).value)});return;}if(panel.querySelector("[data-game]")?.value==="arena"){const type=panel.querySelector("[data-arena-type]").value,variant=panel.querySelector("[data-arena-variant]").value;const skills=[0,1].map(i=>panel.querySelector(`[data-arena-skill${i}]`)?.value||["safeZone","jump"][i]);if(variant==="Endless"&&skills.includes("swapEnemy")){status.textContent="Swap ist in Endless nicht verfügbar";return;}start.disabled=true;match.requestStart({type,variant,difficulty:Number(panel.querySelector("[data-arena-difficulty]")?.value||0),...(panel.querySelector("[data-arena-custom]")?.checked?{size:arenaNumber("size",6,24,12),bots:arenaNumber("bots",1,30,7),speed:arenaNumber("speed",80,200,130),warning:panel.querySelector("[data-arena-warning]")?.checked??true}:{}),skills});return;}start.disabled=true;const difficulty=panel.querySelector("[data-difficulty]")?.value||"0";const skills=[0,1].map(i=>panel.querySelector(`[data-skill${i}]`)?.value||"none");match.requestStart((mode.value.includes(":")?mode.value+":"+difficulty:mode.value+":normal:"+difficulty)+":"+skills.join(":")+":"+[0,1].map(i=>panel.querySelector(`[data-vision${i}]`)?.value||"0").join(":"),panel.querySelector("[data-host-color]")?.value);});
-    for(const d of [-1,1])panel.querySelector(d===-1?'[data-left]':'[data-right]').addEventListener('click',()=>move(d));
+  for (const d of [-1, 1]) {
+    const button = panel.querySelector(d === -1 ? '[data-left]' : '[data-right]');
+    button.addEventListener('touchstart', event => {
+      if (!pixelMovement || !event.cancelable) return;
+      event.preventDefault();
+      if (event.touches.length === 1) move(d);
+    }, {passive:false});
+    button.addEventListener('click', () => move(d));
+  }
     for(const k of ['left','right','up','down']){const b=panel.querySelector(`[data-${k}]`);if(!b?.setPointerCapture)continue;b.addEventListener('pointerdown',e=>{if(arena){e.preventDefault();b.setPointerCapture?.(e.pointerId);hold(k,true);}});for(const event of ['pointerup','pointercancel','lostpointercapture'])b?.addEventListener(event,()=>hold(k,false));}
     const keyDir=k=>({a:'left',d:'right',w:'up',s:'down',arrowleft:'left',arrowright:'right',arrowup:'up',arrowdown:'down'})[k.toLowerCase()];
     document.addEventListener?.('keyup',e=>{const k=keyDir(e.key);if(k)hold(k,false);});
@@ -806,7 +852,7 @@
     status.textContent = 'Server-Verbindung wird aufgebaut …';
     authorityStop = client.watch({
       activeInterval: 160,
-      onSnapshot(s) {
+      onSnapshot(s, started) {
         if (current !== generation) return;
         movement.hidden = false;
         status.textContent = s.ended ? 'Server-Partie beendet'
@@ -814,6 +860,13 @@
         arena = ['arena', 'shadow', 'trust'].includes(s.game);
         const i = s.viewer, own = s.board ?? (arena ? s.players?.[i] : s.boards?.[i]);
         controls(Number.isInteger(i) && !!own?.alive && !s.waitingForPlayers && !s.ended && !(s.count > 0) && !(s.rotationLeft > 0));
+        if (playable && s.game === 'pixel' && Number.isInteger(s.board?.player)) {
+          const confirmed = s.board.player;
+          pixelMovement ??= {lane:confirmed, reverse:s.variant === 'reverse', pending:0, settledAt:-Infinity};
+          pixelMovement.confirmed = confirmed;
+          // An earlier request may have read the server before the last move arrived.
+          if (!pixelMovement.pending && started >= pixelMovement.settledAt) pixelMovement.lane = confirmed;
+        }
         if (skillButton) {
           const a = s.game === 'arena' ? s.abilities?.[i] : own;
           skillButton.hidden = !a?.skill || a.skill === 'none';

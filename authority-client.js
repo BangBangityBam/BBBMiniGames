@@ -46,7 +46,7 @@ function create({base='',token,matchId,fetcher=globalThis.fetch,timeout=5000,tru
    const attaching=!id,g=generation;
    try{
     const snapshot=attaching?await api.attach():await api.snapshot();
-    if(!stopped)onSnapshot(snapshot);
+    if(!stopped)onSnapshot(snapshot,started);
     if(activeInterval!==undefined&&!snapshot.waitingForPlayers&&!snapshot.ended){
      delay=Math.max(50,activeInterval-(performance.now()-started));
     }

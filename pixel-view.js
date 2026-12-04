@@ -42,7 +42,12 @@ function createBoard(root,column){
  return {x,score,field,tiles,decorations,player,eliminated};
 }
 
-function render(s,previous){
+function showLocalLane(root,lane){
+ const board=layouts.get(root)?.columns[0];
+ if(board)update(board.player,{cx:board.x+lane*20+10});
+}
+
+function render(s,previous,localLane){
  if(!document.createElementNS)return null;
  const visibleBoards=boards(s),width=s.board?156:304;
  let root=previous,layout=layouts.get(root);
@@ -82,7 +87,7 @@ function render(s,previous){
     }else if(tile.sprite)update(tile.sprite,{display:'none'});
    }
   }
-  update(player,{display:b.alive?'inline':'none',cx:x+b.player*20+10,fill:playerColor,
+  update(player,{display:b.alive?'inline':'none',cx:x+(s.board?localLane??b.player:b.player)*20+10,fill:playerColor,
    stroke:b.shield>0||b.armed||b.protectedRow?'white':'none',
    opacity:b.shield>0&&Math.floor(b.shield*8)%2!==0?.25:1});
   update(eliminated,{display:b.alive?'none':'inline'});
@@ -93,5 +98,5 @@ function render(s,previous){
  if(layout.phase.textContent!==phase)layout.phase.textContent=phase;
  return root;
 }
-window.PixelView={render,summary};
+window.PixelView={render,summary,showLocalLane};
 })();
