@@ -681,7 +681,12 @@ function select(m) {
 }
 document
   .querySelectorAll('#menuCards button[data-mode]')
-  .forEach((b) => (b.onclick = () => select(+b.dataset.mode)));
+  .forEach((card) => {
+    card.onclick = (event) => {
+      window.arcadeUi.ignoreRepeatedOpeningClick($('game'), event);
+      select(+card.dataset.mode);
+    };
+  });
 $('back').onclick = () => {
   if (paused && $('game').dataset.screen === 'panel') {
     returnToPausedRound();
@@ -2135,7 +2140,7 @@ function paintHazards(collection = hazards, viewer = 0) {
 }
 
 // Shared offline updates and version display
-const releaseVersion = '2.3.46';
+const releaseVersion = '2.3.47';
 const currentWorker = './sw.js?v=' + releaseVersion;
 const updateButton = $('arcadeUpdate');
 const menuOptions = $('menuOptions');

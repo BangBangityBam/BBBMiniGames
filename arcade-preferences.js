@@ -2878,6 +2878,22 @@
     return button;
   }
 
+  function ignoreRepeatedOpeningClick(container, openingClick) {
+    if (!(openingClick?.detail > 0)) return;
+    const { clientX, clientY, timeStamp } = openingClick;
+    const repeatWindow = 500;
+    // A repeated tap on the same spot can hit a control in the new view.
+    function blockRepeat(event) {
+      if (event.detail > 0 && event.timeStamp - timeStamp < repeatWindow &&
+          Math.hypot(event.clientX - clientX, event.clientY - clientY) <= 24) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+    container.addEventListener('click', blockRepeat, true);
+    setTimeout(() => container.removeEventListener('click', blockRepeat, true), repeatWindow);
+  }
+
   // Language and content dialogs
   function modal(id, title, canClose) {
     const dialog = document.createElement('dialog');
@@ -2895,17 +2911,7 @@
   function chooseLanguage(first = false, openingClick) {
     if (document.querySelector('#localeDialog')) return;
     const dialog = modal('localeDialog', translate('Sprache auswählen'), !first);
-    if (openingClick?.detail > 0) {
-      // A second tap on the opener can land on a language in the new dialog.
-      const { clientX, clientY, timeStamp } = openingClick;
-      dialog.addEventListener('click', (event) => {
-        if (event.detail > 0 && event.timeStamp - timeStamp < 500 &&
-            Math.hypot(event.clientX - clientX, event.clientY - clientY) <= 24) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      }, { capture: true });
-    }
+    ignoreRepeatedOpeningClick(dialog, openingClick);
     const choices = document.createElement('div');
     choices.className = 'arcadeLanguageChoices';
     for (const index of languageOrder) {
@@ -3104,6 +3110,7 @@
     updateSkillControl,
     restoreEntries,
     selectedLanguage,
+    ignoreRepeatedOpeningClick,
     chooseLanguage,
     contentAccepted,
     showContent,
