@@ -24,7 +24,8 @@ function create({base='',token,matchId,fetcher=globalThis.fetch,timeout=5000,tru
  async function request(path,connection,body){
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),timeout);
   try{const headers={Authorization:'Bearer '+token};if(matchId!==undefined)headers['X-Match-Id']=matchId;if(connection)headers['X-Connection-Id']=connection;if(body!==undefined)headers['Content-Type']='application/json';
-   const r=await fetcher(base+path,{method:path==='/snapshot'?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body),signal:controller.signal,cache:'no-store',redirect:'error',credentials:'omit'});
+   // The server sends Cache-Control: no-store for responses. Keep the browser's CORS preflight cache usable.
+   const r=await fetcher(base+path,{method:path==='/snapshot'?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body),signal:controller.signal,redirect:'error',credentials:'omit'});
    if(!r.ok)throw Object.assign(Error('Authority HTTP '+r.status),{status:r.status});return await r.json();
   }finally{clearTimeout(timer);}
  }
