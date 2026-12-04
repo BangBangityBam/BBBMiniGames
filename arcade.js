@@ -1703,7 +1703,6 @@ function dot(o, color, player = false) {
 const simulationStep = 1 / 60;
 const difficultyFactors = [0.75, 1, 1.25, 1.55];
 const tileColors = ['#ffffff12', '#ed9b43', '#10131c'];
-const evasiveAngles = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4);
 let paintAt = 0,
   background = null,
   scoreText = '';
@@ -1835,23 +1834,8 @@ function updateArena(dt) {
     nextDrop = t + Math.max(0.3, 1.2 / run.factor - t / 120);
   }
   for (const square of tiles) if (square.state === 1 && t >= square.until) square.state = 2;
-  for (const bot of bots) {
-    if (t > bot.turn || tile(bot).state !== 0) {
-      const safe = evasiveAngles.filter(
-        (angle) =>
-          tile({
-            x: Math.max(7, Math.min(353, bot.x + Math.cos(angle) * 22)),
-            y: Math.max(7, Math.min(353, bot.y + Math.sin(angle) * 22))
-          }).state === 0
-      );
-      bot.dir =
-        safe.length && rand(1) < Math.min(0.95, 0.65 * run.factor)
-          ? safe[Math.floor(rand(safe.length))]
-          : rand(6.28);
-      bot.turn = t + 0.25 + rand(0.65);
-    }
-    move(bot, Math.cos(bot.dir), Math.sin(bot.dir), dt, 85 * run.factor);
-  }
+  for (const bot of bots)
+    window.ArenaOnline.moveBot(bot, tiles, grid, t, dt, 85 * run.factor, Math.random);
   bots = bots.filter((bot) => tile(bot).state !== 2);
   if (tile(p).state === 2 && !arenaProtected(p, run.skillState, t)) end('Ausgeschieden');
   else if (run.variant !== 'Endless' && !bots.some((bot) => !bot.ally)) end('Gewonnen', true);
@@ -2145,7 +2129,7 @@ function paintHazards(collection = hazards, viewer = 0) {
 }
 
 // Shared offline updates and version display
-const releaseVersion = '2.3.76';
+const releaseVersion = '2.3.77';
 const currentWorker = './sw.js?v=' + releaseVersion;
 const updateButton = $('arcadeUpdate');
 const menuOptions = $('menuOptions');
@@ -3042,10 +3026,9 @@ function startSharedCoop(gameMode, skills, saved = null, replacePaused = false) 
     let hits;if(gameMode===0){if(clock>=nextDrop){const safe=cells.filter(c=>c.state===0);if(!safe.length){if(variant==='Endless')cells.forEach(c=>c.state=0);}else{
       const density = variant === 'Chaos' ? .035 : variant === 'Hardcore' ? .028 : .014;
       const count = Math.max(variant === 'Chaos' || variant === 'Hardcore' ? 2 : 1, Math.round(size * size * density));
-      for(let n=0;n<count&&safe.length;n++){const c=safe.splice(Math.floor(Math.random()*safe.length),1)[0];c.state=rules.warning?1:2;c.until=clock+1.2/factor;}}nextDrop=clock+Math.max(.3,1.2/factor-clock/120);}cells.forEach(c=>{if(c.state===1&&clock>=c.until)c.state=2;});for(const bot of arenaBots){
-      if(clock>=bot.turn||at(bot).state!==0){const safe=evasiveAngles.filter(a=>at({x:Math.max(7,Math.min(353,bot.x+Math.cos(a)*22)),y:Math.max(7,Math.min(353,bot.y+Math.sin(a)*22))}).state===0);bot.dir=safe.length&&rand(1)<Math.min(.95,.65*factor)?safe[Math.floor(rand(safe.length))]:rand(6.28);bot.turn=clock+.25+rand(.65);}
-      move(bot,Math.cos(bot.dir),Math.sin(bot.dir),dt,85*factor);
-    }
+      for(let n=0;n<count&&safe.length;n++){const c=safe.splice(Math.floor(Math.random()*safe.length),1)[0];c.state=rules.warning?1:2;c.until=clock+1.2/factor;}}nextDrop=clock+Math.max(.3,1.2/factor-clock/120);}cells.forEach(c=>{if(c.state===1&&clock>=c.until)c.state=2;});
+    for (const bot of arenaBots)
+      window.ArenaOnline.moveBot(bot, cells, size, clock, dt, 85 * factor, Math.random);
     for(let j=arenaBots.length-1;j>=0;j--)if(at(arenaBots[j]).state===2)arenaBots.splice(j,1);
     hits=team.players.map(p=>at(p).state===2&&!team.skills.some(s=>arenaProtected(p,s,clock)));}else {
       hits=updateTeamShadows(team,shadows,clock,delay,cap);

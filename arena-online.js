@@ -1,6 +1,42 @@
 (() => {
 'use strict';
 // Isolated host simulation of the offline shared CO-OP arena.
+// Choose from the tiles visible now. An open hole beneath a bot still eliminates it.
+function moveArenaBot(bot, cells, size, clock, dt, speed, random) {
+ const unit = 360 / size;
+ const column = Math.floor(bot.x / unit), row = Math.floor(bot.y / unit);
+ if (cells[row * size + column].state === 2) return;
+ const distance = dt * speed;
+ const clamp = value => Math.max(7, Math.min(353, value));
+ const circle = 2 * Math.PI;
+ function step(angle) {
+  const x = clamp(bot.x + Math.cos(angle) * distance);
+  const y = clamp(bot.y + Math.sin(angle) * distance);
+  const nextColumn = Math.floor(x / unit), nextRow = Math.floor(y / unit);
+  let state = cells[nextRow * size + nextColumn].state;
+  // Avoid cutting diagonally across the corner of an open hole.
+  if (nextColumn !== column && nextRow !== row &&
+      (cells[row * size + nextColumn].state === 2 || cells[nextRow * size + column].state === 2)) state = 2;
+  return {x, y, angle, state};
+ }
+ if (clock >= bot.turn) {
+  bot.dir = random() * circle;
+  bot.turn = clock + .25 + random() * .65;
+ }
+ let choice = step(bot.dir);
+ if (choice.state !== 0) {
+  const spin = random() < .5 ? -1 : 1;
+  for (const offset of [1, -1, 2, -2, 3, -3, 4]) {
+   const candidate = step((bot.dir + offset * spin * Math.PI / 4 + circle) % circle);
+   if (candidate.state < choice.state) choice = candidate;
+   if (choice.state === 0) break;
+  }
+ }
+ if (choice.state === 2) return;
+ bot.x = choice.x;
+ bot.y = choice.y;
+ bot.dir = choice.angle;
+}
 function create({type='coop',variant='Classic',difficulty=1,size=12,bots=7,speed=130,warning=true,skills=['safeZone','jump']}={},random=Math.random,checkpoint=null){
  let rngState=typeof random==='number'&&Number.isInteger(random)&&random>=0&&random<=0xffffffff?random:null;
  if(rngState!==null)random=()=>((rngState=(Math.imul(rngState,1664525)+1013904223)>>>0)/4294967296);
@@ -24,12 +60,12 @@ function create({type='coop',variant='Classic',difficulty=1,size=12,bots=7,speed
  if(pull){const a=players[pull.actor],b=players[pull.target],f=Math.min(1,dt/Math.max(dt,pull.until-clock+dt));b.x+=(a.x-b.x)*f;b.y+=(a.y-b.y)*f;if(clock>=pull.until){b.x=a.x;b.y=a.y;pull=null;}}
  if(clock>=nextDrop){const safe=cells.filter(c=>c.state===0);if(!safe.length&&variant==='Endless')cells.forEach(c=>c.state=0);else{const density=variant==='Chaos'?.035:variant==='Hardcore'?.028:.014;const n=Math.max(['Chaos','Hardcore'].includes(variant)?2:1,Math.round(size*size*density));for(let j=0;j<n&&safe.length;j++){const c=safe.splice(Math.floor(random()*safe.length),1)[0];c.state=warning?1:2;c.until=clock+1.2/factor;}}nextDrop=clock+Math.max(.3,1.2/factor-clock/120);}
  for(const c of cells)if(c.state===1&&clock>=c.until)c.state=2;
- for(const b of opponents){if(clock>=b.turn||at(b).state!==0){const safe=Array.from({length:8},(_,i)=>i*Math.PI/4).filter(a=>at({x:clamp(b.x+Math.cos(a)*22),y:clamp(b.y+Math.sin(a)*22)}).state===0);b.dir=safe.length&&random()<Math.min(.95,.65*factor)?pick(safe):random()*6.28;b.turn=clock+.25+random()*.65;}move(b,Math.cos(b.dir),Math.sin(b.dir),dt,85*factor);}
+ for (const bot of opponents) moveArenaBot(bot, cells, size, clock, dt, 85 * factor, random);
  for(let j=opponents.length-1;j>=0;j--)if(at(opponents[j]).state===2)opponents.splice(j,1);
  for(let i=0;i<2;i++){const p=players[i];if(!p.alive||i===protectedIndex||at(p).state!==2||abilities.some((a,j)=>(type==='coop'||i===j)&&a.zone&&clock<a.zone.until&&Math.hypot(p.x-a.zone.x,p.y-a.zone.y)<=a.zone.radius))continue;if(type==='versus'){p.alive=false;continue;}const safe=cells.map((c,j)=>({c,j})).filter(v=>v.c.state===0);const j=safe.length?pick(safe).j:null;if(lives<=0||clock<p.protectedUntil||pull?.target===i)continue;if(--lives>0){Object.assign(p,{x:j===null?(i?215:145):(j%size+.5)*unit,y:j===null?180:(Math.floor(j/size)+.5)*unit,protectedUntil:clock+2});}}
  if(type==='versus'){const survivors=players.map((p,i)=>p.alive?i:null).filter(i=>i!==null);ended=survivors.length<2;if(ended)winner=survivors[0]??null;return;}
  won=lives>0&&variant!=='Endless'&&!opponents.some(b=>!b.ally);ended=lives===0||won;
  },snapshot(viewer){return {game:'arena',type,variant,difficulty,size,speed,warning,count,clock,lives:type==='coop'?lives:null,ended,won,winner,pull:pull?{...pull}:null,pullReady:[...pullReady],abilities:abilities.map(a=>({...a,zone:a.zone?{...a.zone}:null})),players:players.map(p=>viewer===undefined?({...p,heading:[...p.heading]}):({x:p.x,y:p.y,alive:p.alive,protectedUntil:p.protectedUntil})),cells:cells.map(c=>viewer===undefined?({...c}):({state:c.state})),bots:opponents.map(b=>viewer===undefined?({...b}):({x:b.x,y:b.y,ally:b.ally,team:b.team}))};}};
 }
-window.ArenaOnline={create,restore(c){if(!c||!c.settings||typeof c.settings!=='object')throw Error('Invalid arena checkpoint');return create(c.settings,0,c);}};
+window.ArenaOnline={create,moveBot:moveArenaBot,restore(c){if(!c||!c.settings||typeof c.settings!=='object')throw Error('Invalid arena checkpoint');return create(c.settings,0,c);}};
 })();
