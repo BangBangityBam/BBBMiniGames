@@ -662,6 +662,7 @@
   let publicJoinKey, lastPublicLobby;
   try {
     publicJoinKey = sessionStorage.getItem('miniArcade.publicJoinKey') ?? undefined;
+    if (publicJoinKey) lastPublicLobby = sessionStorage.getItem('miniArcade.lastPublicLobby') ?? undefined;
   } catch {}
   const gameNames = {pixel: 'Pixel Rush', arena: 'Arena', shadow: 'Shadow', trust: 'Trust'};
   function addPublicLobbyButton(label, id) {
@@ -677,13 +678,13 @@
     if (searchPublic.disabled) return;
     const current = generation;
     searchPublic.disabled = true;
-    publicLobbies.hidden = true;
     publicLobbies.replaceChildren();
+    if (lastPublicLobby) addPublicLobbyButton('Zur letzten Lobby zurück', lastPublicLobby);
+    publicLobbies.hidden = !lastPublicLobby;
     status.textContent = 'Öffentliche Lobbys werden geladen …';
     try {
       const lobbies = await authority.listPublicLobbies({base: trustedOrigins[0]}, {trustedOrigins});
       if (current !== generation) return;
-      if (lastPublicLobby) addPublicLobbyButton('Zur letzten Lobby zurück', lastPublicLobby);
       for (const lobby of lobbies) {
         if (lobby.id === lastPublicLobby) continue;
         const mode = lobby.mode === 'coop' ? 'Co-op' : 'Versus';
@@ -711,10 +712,18 @@
         {base: trustedOrigins[0], lobbyId: id, retryKey: publicJoinKey}, {trustedOrigins});
       if (current !== generation) return;
       lastPublicLobby = id;
+      try {
+        sessionStorage.setItem('miniArcade.lastPublicLobby', id);
+      } catch {}
       watchFriendLobby(member, current, lobby);
     } catch (error) {
       if (current !== generation) return;
-      if (error.status === 409 && lastPublicLobby === id) lastPublicLobby = undefined;
+      if (error.status === 409 && lastPublicLobby === id) {
+        lastPublicLobby = undefined;
+        try {
+          sessionStorage.removeItem('miniArcade.lastPublicLobby');
+        } catch {}
+      }
       join.hidden = peerSettings.hidden = false;
       resumeFriend.hidden = !savedFriendLobby;
       status.textContent = error.status === 409 ? 'Diese Lobby ist nicht mehr verfügbar.' : 'Beitritt fehlgeschlagen.';
