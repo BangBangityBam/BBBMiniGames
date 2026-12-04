@@ -30,10 +30,11 @@ function element(tag,attrs,parent,label){
  return node;
 }
 
-function render(s,previous){
+function render(s,previous,allowLocalMovement=false){
  if(!document.createElementNS)return null;
  let root=previous,board=boards.get(root);
  if(!board||board.size!==s.size||board.cells.length!==s.cells.length){
+  window.TrustView?.stopLocalMovement(previous);
   root=element('svg',{viewBox:'0 0 360 390',width:'100%',role:'img'});
   const unit=360/s.size;
   const cells=s.cells.map((_,i)=>element('rect',{
@@ -53,6 +54,14 @@ function render(s,previous){
  }
  const {actors,caption:captionNode}=board;
  const expanded=s.players.length>2;
+ const movement=window.TrustView;
+ const localViewer=allowLocalMovement&&movement&&s.players[s.viewer]?.alive&&s.pull?.target!==s.viewer
+  &&Number.isFinite(s.speed)&&s.speed>0?s.viewer:null;
+ const ability=s.abilities[s.viewer];
+ // Jump and Swap change the authoritative position independently of held input.
+ const relocation=ability?.skill==='jump'||ability?.skill==='swapEnemy'?ability.readyAt:0;
+ if(localViewer===null||board.relocation!==relocation)movement?.stopLocalMovement(root);
+ board.relocation=relocation;
  actors.replaceChildren();
  for(const a of s.abilities){
   if(a.zone&&a.zone.until>s.clock)element('circle',{cx:a.zone.x,cy:a.zone.y,r:a.zone.radius,fill:'#4ade8055',stroke:'#4ade80'},actors);
@@ -66,9 +75,23 @@ function render(s,previous){
   const own=expanded&&i===s.viewer;
   const fill=expanded?(teamColors[p.team]??(own?'#55e5e5':'#e2e8f0')):teamColors[i];
   const stroke=own||p.protectedUntil>s.clock?'white':'black';
-  element('circle',{cx:p.x,cy:p.y,r:expanded?10:8,fill,stroke,'stroke-width':own?3:2},actors);
-  if(expanded){
-   element('text',{x:p.x,y:p.y+3.5,fill:'#101018','text-anchor':'middle','font-size':10,'font-weight':700},actors,String(i+1));
+  const markerStyle={r:expanded?10:8,fill,stroke,'stroke-width':own?3:2};
+  const labelStyle={fill:'#101018','text-anchor':'middle','font-size':10,'font-weight':700};
+  if(i===localViewer){
+   const marker=board.localMarker??=element('circle',{});
+   for(const [key,value] of Object.entries(markerStyle)){
+    if(marker.getAttribute(key)!==String(value))marker.setAttribute(key,value);
+   }
+   actors.appendChild(marker);
+   const label=expanded?(board.localLabel??=element('text',labelStyle)):null;
+   if(label){
+    label.textContent=String(i+1);
+    actors.appendChild(label);
+   }
+   movement.trackLocalPlayer(root,marker,p,label,s.speed);
+  }else{
+   element('circle',{cx:p.x,cy:p.y,...markerStyle},actors);
+   if(expanded)element('text',{x:p.x,y:p.y+3.5,...labelStyle},actors,String(i+1));
   }
  }
  for(const [i] of s.players.entries())if(!expanded||i!==s.viewer)drawPlayer(i);

@@ -14,8 +14,6 @@ const ns='http://www.w3.org/2000/svg';
 const layouts=new WeakMap();
 const localPlayers=new WeakMap();
 const playerSpeed=130;
-// Standard movement speed and the server's input lifetime bound the preview.
-const maxLead=playerSpeed*.25;
 
 function paintLocalPlayer(local,x,y){
  update(local.player,{cx:x,cy:y});
@@ -30,7 +28,7 @@ function stopLocalMovement(root){
  localPlayers.delete(root);
 }
 
-function trackLocalPlayer(root,player,board,label){
+function trackLocalPlayer(root,player,board,label,speed=playerSpeed){
  let local=localPlayers.get(root);
  if(!local||local.player!==player||local.board.protectedUntil!==board.protectedUntil){
   stopLocalMovement(root);
@@ -39,6 +37,7 @@ function trackLocalPlayer(root,player,board,label){
  }
  local.board=board;
  local.label=label;
+ local.speed=speed;
  if(!local.frame){
   local.x=board.x;
   local.y=board.y;
@@ -63,13 +62,14 @@ function advanceLocalPlayer(local,time){
  local.frame=0;
  const dt=Math.max(1,Math.min(34,time-local.time));
  local.time=time;
- const {board,dx,dy}=local;
+ const {board,dx,dy,speed}=local;
  const length=Math.hypot(dx,dy);
  if(length){
-  const step=playerSpeed*dt/1000/length;
+  const step=speed*dt/1000/length;
   const x=local.x+dx*step,y=local.y+dy*step;
   const offsetX=x-board.x,offsetY=y-board.y;
-  const limit=Math.min(1,maxLead/Math.hypot(offsetX,offsetY));
+  // Bound the preview to the distance covered during the server input lifetime.
+  const limit=Math.min(1,speed*.25/Math.hypot(offsetX,offsetY));
   local.x=Math.max(7,Math.min(353,board.x+offsetX*limit));
   local.y=Math.max(7,Math.min(353,board.y+offsetY*limit));
  }else if(time>=local.settleAt){
