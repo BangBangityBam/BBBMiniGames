@@ -1,6 +1,6 @@
 (async () => {
-  const version = '2.3.69';
-  const expectedHash = 'b337b9fc5a790d4b1a09b7cb10e644ecefd66516d1e904fd660bb1d27b35d1a1';
+  const version = '2.3.70';
+  const expectedHash = '8159a31e898136bdb400e9c87bce2167b419410da7ffc5216b8075a98b748a25';
   const scriptURL = './game.js?v=' + version;
   if (window.arcadeUi?.selectedLanguage() === null) {
     location.replace('./index.html?language=1');
@@ -95,7 +95,7 @@
   // Verify the game script before it can run
   let actualHash;
   try {
-    const response = await fetch(scriptURL);
+    const response = await fetch(scriptURL, { signal: AbortSignal.timeout(10000) });
     if (response.ok && crypto.subtle) {
       const bytes = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
       actualHash = Array.from(new Uint8Array(bytes), (byte) =>
@@ -293,18 +293,34 @@
   window.pr37Accepted = dataBad;
   window.pr39Quarantined = dataBad || !!legacyAck || !!read('pixelRush.ackData39');
 
-  // Load the verified script with Subresource Integrity
-  const script = document.createElement('script');
-  script.src = scriptURL;
-  script.integrity =
+  // Keep the integrity check on both attempts. The service worker repairs
+  // only this game's cached script when it receives the second URL.
+  const integrity =
     'sha256-' +
     btoa(String.fromCharCode(...expectedHash.match(/../g).map((hex) => parseInt(hex, 16))));
-  script.onerror = () => {
-    const retry = document.createElement('button');
-    retry.textContent = '↻';
-    retry.setAttribute('aria-label', 'Reload');
-    retry.onclick = () => location.reload();
-    document.querySelector('#screen').append(retry);
-  };
-  document.body.append(script);
+  function loadGame(repair = false) {
+    const script = document.createElement('script');
+    script.src = scriptURL + (repair ? '&repair=1' : '');
+    script.integrity = integrity;
+    script.onerror = () => {
+      script.remove();
+      if (!repair) {
+        loadGame(true);
+        return;
+      }
+      const message = document.createElement('p');
+      message.setAttribute('role', 'alert');
+      message.textContent = language === 'de'
+        ? 'Pixel Rush konnte nicht geladen werden. Verbinde dich mit dem Internet und versuche es erneut.'
+        : 'Pixel Rush could not load. Connect to the internet and try again.';
+      const retry = document.createElement('button');
+      retry.textContent = language === 'de' ? 'Erneut versuchen' : 'Try again';
+      retry.onclick = () => location.reload();
+      document.querySelector('#screen').replaceChildren(message, retry);
+      const home = document.querySelector('#arcadeReturn42');
+      if (home) home.style.display = 'block';
+    };
+    document.body.append(script);
+  }
+  loadGame();
 })();

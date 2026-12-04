@@ -1,10 +1,10 @@
-const VERSION = '2.3.69';
+const VERSION = '2.3.70';
 const scope = new URL(self.registration.scope);
 const prefix = 'mini-arcade-v1:' + scope.pathname + ':';
 const CACHE = prefix + VERSION;
 const DIGESTS = {
-  "./arcade-appearance.css?v=2.3.69": "e4e2d19898611c2c6cd92b9dbe81bc875d5f60b8117156cbb56676c32e5b5fb2",
-  "./arcade-appearance.js?v=2.3.69": "d864dd304c789cb04461e9eebd4119eae6869d07ee36cfb000d10d42d54da368",
+  "./arcade-appearance.css?v=2.3.70": "e4e2d19898611c2c6cd92b9dbe81bc875d5f60b8117156cbb56676c32e5b5fb2",
+  "./arcade-appearance.js?v=2.3.70": "d864dd304c789cb04461e9eebd4119eae6869d07ee36cfb000d10d42d54da368",
   "./authority-config.js": "a2f816e0dc936c904a0a45325e7411d5977aaf45233d5c3c78794ece9d79a8e0",
   "./authority-client.js": "7f9c71d39726f12df1ed9815e446d6b73b70272ac10b1597e800f0cbc5b5d1f3",
   "./trust-view.js": "7e0feeab0cd063eb21a9df6551613e48bd82c9601aa4484312abdbff916e340b",
@@ -20,19 +20,19 @@ const DIGESTS = {
   "./rtc-online.js": "dac96fc67453125fb25024032cd1bded6ec90430b573b0c204b1522facf2cec4",
   "./lobby.js": "5538578e95ff03ef7c98e79edc20db2c71a0204772c94e4dd5a716ce39df16bc",
 
-  "./index.html": "bba7fc6e5a30f44d7f6fb54a9002b6985a7afa36411b92a3a6595b6fc568a303",
-  "./pixel-rush.html": "acef4a00d1f3e45473962d9037e16a2fa16653d5359795d9448acd984913f791",
-  "./characters.html": "f2c5e4a437eaac2c6adce5e8912d0d6d05373bfe793b9541357c9da54ba1bd49",
-  "./repair.html": "95309d606866a58dc1722634d23ec8be7312e81249d04e13133abc19f94d01a4",
+  "./index.html": "435bbf80548db3adcecf72d80e69a6ec31a5f79afc91ba553aac2be077ccc661",
+  "./pixel-rush.html": "cfb886f020c3620f7fc21b258f8e0ffa7aedc72d4039f6dd80f4b217619a7034",
+  "./characters.html": "3b5cc423e7d9b06204330ef8cfac019ae9c6a7ae3b7527790cd8c91c0f89019b",
+  "./repair.html": "c6f18330a1463a97c2749b9ec7cc45a841bd7f92a77e334a62d56c52f35166b0",
   "./pixel-rush-menu.webp": "08f942bb4e15c5cc3030fc0eda5978484d832a747298586ddc271da984aebec1",
   "./manifest.json": "273040fbbe9d504e98cf75e7b57c49d14a72e26f763617ae62402cb1538d1c2f",
   "./icon-192.png": "e9a5d552266a64db0c75beddcbb83b1344394170ef84cd5257e9d7349493e4d4",
   "./icon-512.png": "80dbdba41e4aa91bee83986037ccebf83367533def6bdd0e34db63c6bb043957",
-  "./pixel-rush.css?v=2.3.69": "b1ad9f1440fc400b7ceec77a240b765cde37a376bd195664e9d3a99134b9dded",
-  "./arcade.js?v=2.3.69": "939e08a72b0ffe69ab8700c6d06cf76a905fb830a26cad1a0268118718e259e5",
-  "./arcade-preferences.js?v=2.3.69": "7647e025c1fd664359280b382baec60c7ef8e43ced4555b21c9576fd36bff87a",
-  "./startup37.js?v=2.3.69": "493a7689f8a4876bea15c128bfd23d288c06c5ff6f717a2bf26889669531cd95",
-  "./game.js?v=2.3.69": "b337b9fc5a790d4b1a09b7cb10e644ecefd66516d1e904fd660bb1d27b35d1a1"
+  "./pixel-rush.css?v=2.3.70": "b1ad9f1440fc400b7ceec77a240b765cde37a376bd195664e9d3a99134b9dded",
+  "./arcade.js?v=2.3.70": "8bec3a3237cccffbfd5cfda7232339588263d8d4d78dc2dca788cbf936391ca6",
+  "./arcade-preferences.js?v=2.3.70": "7647e025c1fd664359280b382baec60c7ef8e43ced4555b21c9576fd36bff87a",
+  "./startup37.js?v=2.3.70": "aa3071edbea19e5d830c8d6b3b1b930cf77802f95252869abf8d40f841d52f65",
+  "./game.js?v=2.3.70": "8159a31e898136bdb400e9c87bce2167b419410da7ffc5216b8075a98b748a25"
 };
 const urlFor = (path) => new URL(path, scope).href;
 const assets = new Map(Object.entries(DIGESTS).map(([path, digest]) => [urlFor(path), digest]));
@@ -40,6 +40,8 @@ const shell = urlFor('./index.html');
 const pixelShell = urlFor('./pixel-rush.html');
 const characterShell = urlFor('./characters.html');
 const repairShell = urlFor('./repair.html');
+const gameScript = urlFor('./game.js?v=' + VERSION);
+const gameRepair = gameScript + '&repair=1';
 
 // Verify the release before activating its cache
 async function verifiedResponse(url, expected) {
@@ -137,6 +139,16 @@ async function releaseAsset(url) {
     return Response.error();
   }
 }
+async function repairGameScript() {
+  try {
+    const response = await verifiedResponse(gameRepair, assets.get(gameScript));
+    const cache = await caches.open(CACHE);
+    await cache.put(gameScript, response.clone()).catch(() => {});
+    return response;
+  } catch {
+    return Response.error();
+  }
+}
 async function previousScript(url) {
   try {
     const previous = await previousCache();
@@ -169,6 +181,8 @@ self.addEventListener('fetch', (event) => {
     } else if (url.pathname === scope.pathname || url.pathname === new URL(shell).pathname) {
       event.respondWith(releaseAsset(shell));
     }
+  } else if (url.href === gameRepair) {
+    event.respondWith(repairGameScript());
   } else if (assets.has(url.href)) {
     event.respondWith(releaseAsset(url.href));
   } else if (
