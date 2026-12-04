@@ -2892,9 +2892,20 @@
     dialog.addEventListener('close', () => dialog.remove(), { once: true });
     return dialog;
   }
-  function chooseLanguage(first = false) {
+  function chooseLanguage(first = false, openingClick) {
     if (document.querySelector('#localeDialog')) return;
     const dialog = modal('localeDialog', translate('Sprache auswählen'), !first);
+    if (openingClick?.detail > 0) {
+      // A second tap on the opener can land on a language in the new dialog.
+      const { clientX, clientY, timeStamp } = openingClick;
+      dialog.addEventListener('click', (event) => {
+        if (event.detail > 0 && event.timeStamp - timeStamp < 500 &&
+            Math.hypot(event.clientX - clientX, event.clientY - clientY) <= 24) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }, { capture: true });
+    }
     const choices = document.createElement('div');
     choices.className = 'arcadeLanguageChoices';
     for (const index of languageOrder) {

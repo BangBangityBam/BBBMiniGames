@@ -2135,7 +2135,7 @@ function paintHazards(collection = hazards, viewer = 0) {
 }
 
 // Shared offline updates and version display
-const releaseVersion = '2.3.45';
+const releaseVersion = '2.3.46';
 const currentWorker = './sw.js?v=' + releaseVersion;
 const updateButton = $('arcadeUpdate');
 const menuOptions = $('menuOptions');
@@ -2342,7 +2342,7 @@ $('menuGear').onclick = () => {
 menuOptions.addEventListener('close', () => {
   $('menuGear').setAttribute('aria-expanded', 'false');
 });
-$('arcadeLanguage').onclick = () => window.arcadeUi.chooseLanguage();
+$('arcadeLanguage').onclick = (event) => window.arcadeUi.chooseLanguage(false, event);
 $('arcadeContentNotice').onclick = () => window.arcadeUi.showContent();
 window.addEventListener('arcadelanguagechange', applyArcadeLanguage);
 document.addEventListener('close', scheduleDailyCheck, true);
