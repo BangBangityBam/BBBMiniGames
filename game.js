@@ -237,6 +237,7 @@ if (window.arcadeUi) {
 if (!Number.isInteger(cfg.vision) || cfg.vision < 0 || cfg.vision > 4) cfg.vision = 0;
 const save = () => {
   if (booting39 && window.pr39Quarantined) return true;
+  syncAppearance();
   try {
     const { designs, ...rest } = cfg;
     const packed = JSON.stringify(
@@ -395,7 +396,7 @@ function show(p) {
             `<label>${t(i + 8)} <input type=checkbox ${cfg[k] ? 'checked' : ''} onchange="cfg.${k}=this.checked;save()"></label>`
         )
         .join('') +
-      `<label>♫ <input type=range min=0 max=1 step=.05 value="${cfg.musicVolume ?? 1}" onchange="cfg.musicVolume=+this.value;save()"></label><label>🔊 <input type=range min=0 max=1 step=.05 value="${cfg.soundVolume ?? 1}" onchange="cfg.soundVolume=+this.value;save()"></label>${appearanceUI()}<label>${newLabel(0)} <input type=checkbox ${cfg.help !== false ? 'checked' : ''} onchange="cfg.help=this.checked;save()"></label><label>${t(11)} <select onchange="cfg.vision=+this.value;save()">${[0, 1, 2, 3, 4].map((i) => `<option value=${i} ${cfg.vision === i ? 'selected' : ''}>${t(16 + i)}</option>`).join('')}</select></label>` +
+      `<label>♫ <input type=range min=0 max=1 step=.05 value="${cfg.musicVolume ?? 1}" onchange="cfg.musicVolume=+this.value;save()"></label><label>🔊 <input type=range min=0 max=1 step=.05 value="${cfg.soundVolume ?? 1}" onchange="cfg.soundVolume=+this.value;save()"></label><label>${newLabel(0)} <input type=checkbox ${cfg.help !== false ? 'checked' : ''} onchange="cfg.help=this.checked;save()"></label><label>${t(11)} <select onchange="cfg.vision=+this.value;save()">${[0, 1, 2, 3, 4].map((i) => `<option value=${i} ${cfg.vision === i ? 'selected' : ''}>${t(16 + i)}</option>`).join('')}</select></label>` +
       btn(6, "show('menu')");
   if (p === 'over')
     screen.innerHTML =
@@ -746,7 +747,7 @@ document.addEventListener('keydown', (e) => {
     else if (!e.repeat) move(e.key === 'ArrowLeft' ? -1 : 1);
   }
 });
-const VERSION = '2.3.48';
+const VERSION = '2.3.49';
 
 // Web Audio and sound effects
 const musicNodes = new Set();
@@ -1196,7 +1197,6 @@ const esc = (x) =>
   );
 cfg.skinType ??= cfg.skin >= 0 ? 'custom' : 'solid';
 cfg.preset ??= 0;
-cfg.theme ??= 'device';
 {
   let used = new Set();
   for (let d of cfg.designs) {
@@ -1213,15 +1213,12 @@ function freeName() {
     (n) => !cfg.designs.some((d) => d.name === n)
   );
 }
-const media = matchMedia('(prefers-color-scheme: dark)');
-function applyTheme() {
-  document.documentElement.dataset.design = cfg.appDesign || 'retro';
-  document.documentElement.dataset.theme =
-    cfg.theme === 'device' ? (media.matches ? 'dark' : 'light') : cfg.theme;
+function syncAppearance() {
+  Object.assign(cfg, window.arcadeAppearance.read());
 }
-media.addEventListener?.('change', applyTheme);
-function appearanceUI() {
-  return `<label>${ui(0)} <select onchange="cfg.theme=this.value;save();applyTheme()">${['light', 'dark', 'device'].map((v, i) => `<option value=${v} ${cfg.theme === v ? 'selected' : ''}>${ui(i + 1)}</option>`).join('')}</select></label>`;
+window.addEventListener('arcadeappearancechange', syncAppearance);
+function applyTheme() {
+  window.arcadeAppearance.apply();
 }
 const localizedPresets15 = {
   '1': [
@@ -2556,20 +2553,6 @@ const local14 = {
     'Prosječno preživljavanje',
     'Просечно преживување'
   ],
-  'Check name or limit': [
-    '检查名称或数量上限',
-    'Comprueba el nombre o el límite',
-    'नाम या सीमा जाँचें',
-    'Verifique o nome ou limite',
-    '名前または上限を確認',
-    'Vérifiez le nom ou la limite',
-    '이름 또는 한도를 확인하세요',
-    'Проверьте имя или лимит',
-    'Provjeri naziv ili ograničenje',
-    'Proveri naziv ili ograničenje',
-    'Provjeri naziv ili ograničenje',
-    'Провери име или ограничување'
-  ],
   'Circle / ellipse': [
     '圆形 / 椭圆',
     'Círculo / elipse',
@@ -2612,20 +2595,6 @@ const local14 = {
     'Vlastiti lik',
     'Сопствен лик'
   ],
-  'Custom themes': [
-    '自定义主题',
-    'Temas personalizados',
-    'कस्टम थीम',
-    'Temas personalizados',
-    'カスタムテーマ',
-    'Thèmes personnalisés',
-    '사용자 지정 테마',
-    'Свои темы',
-    'Vlastite teme',
-    'Sopstvene teme',
-    'Vlastite teme',
-    'Сопствени теми'
-  ],
   'Custom themes / color preview': [
     '自定义主题 / 颜色预览',
     'Temas personalizados / vista previa',
@@ -2653,20 +2622,6 @@ const local14 = {
     'Obriši',
     'Obriši',
     'Избриши'
-  ],
-  'Delete theme?': [
-    '删除主题？',
-    '¿Eliminar tema?',
-    'थीम हटाएँ?',
-    'Excluir tema?',
-    'テーマを削除しますか？',
-    'Supprimer le thème ?',
-    '테마를 삭제할까요?',
-    'Удалить тему?',
-    'Izbrisati temu?',
-    'Obrisati temu?',
-    'Obrisati temu?',
-    'Да се избрише темата?'
   ],
   'Export': [
     '导出',
@@ -2709,34 +2664,6 @@ const local14 = {
     'Istorija rekorda',
     'Historija rekorda',
     'Историја на рекорди'
-  ],
-  'Import theme: ': [
-    '导入主题：',
-    'Importar tema: ',
-    'थीम आयात करें: ',
-    'Importar tema: ',
-    'テーマをインポート：',
-    'Importer le thème : ',
-    '테마 가져오기: ',
-    'Импорт темы: ',
-    'Uvezi temu: ',
-    'Uvezi temu: ',
-    'Uvezi temu: ',
-    'Увези тема: '
-  ],
-  'Invalid theme': [
-    '无效主题',
-    'Tema no válido',
-    'अमान्य थीम',
-    'Tema inválido',
-    '無効なテーマ',
-    'Thème invalide',
-    '잘못된 테마',
-    'Недопустимая тема',
-    'Neispravna tema',
-    'Neispravna tema',
-    'Neispravna tema',
-    'Неважечка тема'
   ],
   'Line': [
     '直线',
@@ -2794,20 +2721,6 @@ const local14 = {
     'Najčešće korišteni lik',
     'Најкористен лик'
   ],
-  'New theme': [
-    '新主题',
-    'Nuevo tema',
-    'नई थीम',
-    'Novo tema',
-    '新しいテーマ',
-    'Nouveau thème',
-    '새 테마',
-    'Новая тема',
-    'Nova tema',
-    'Nova tema',
-    'Nova tema',
-    'Нова тема'
-  ],
   'Rectangle': [
     '矩形',
     'Rectángulo',
@@ -2850,34 +2763,7 @@ const local14 = {
     'Jednobojni',
     'Еднобоен'
   ],
-  'Theme name': [
-    '主题名称',
-    'Nombre del tema',
-    'थीम का नाम',
-    'Nome do tema',
-    'テーマ名',
-    'Nom du thème',
-    '테마 이름',
-    'Название темы',
-    'Naziv teme',
-    'Naziv teme',
-    'Naziv teme',
-    'Име на тема'
-  ],
-  'Use built-in': [
-    '使用内置主题',
-    'Usar tema integrado',
-    'अंतर्निहित थीम उपयोग करें',
-    'Usar tema integrado',
-    '内蔵テーマを使用',
-    'Utiliser un thème intégré',
-    '기본 테마 사용',
-    'Использовать встроенную тему',
-    'Koristi ugrađenu temu',
-    'Koristi ugrađenu temu',
-    'Koristi ugrađenu temu',
-    'Користи вградена тема'
-  ]
+
 };
 function L(de, en) {
   if (cfg.lang === 6) return de;
@@ -3095,6 +2981,7 @@ function rememberValid39() {
   } catch {}
 }
 function backup() {
+  syncAppearance();
   const { designs, ...settings } = cfg;
   const run = readRun22();
   downloadBackup39({
@@ -3438,117 +3325,6 @@ show = function (p) {
       `<label>${L('Energiesparmodus', 'Power saving')} <input type=checkbox ${cfg.eco ? 'checked' : ''} onchange="cfg.eco=this.checked;save()"></label><label>${L('Musikstück', 'Music track')} <select onchange="cfg.track=+this.value;save()">${['Classic', 'Chill', 'Rush'].map((n, i) => `<option value=${i} ${cfg.track === i ? 'selected' : ''}>${n}</option>`).join('')}</select></label><button onclick="backup()">${L('Datensicherung', 'Backup')}</button><button onclick="document.querySelector('#restore20').click()">${L('Wiederherstellen', 'Restore')}</button><input hidden id=restore20 type=file accept='.json' onchange="restore(this.files[0])">`
     );
 };
-const designs21 = ['neon', 'retro', 'minimal', 'cyber', 'clean', 'gaming'];
-const designNames21 = [
-  'Neon Arcade',
-  'Retro Pixel',
-  'Minimal Premium',
-  'Cyberpunk',
-  'Clean & Colorful',
-  'Dark Gaming'
-];
-const designNamesLocalized15 = {
-  '1': ['霓虹街机', '复古像素', '极简高级', '赛博朋克', '清新多彩', '暗色游戏'],
-  '2': [
-    'Neón arcade',
-    'Píxel retro',
-    'Minimalista prémium',
-    'Ciberpunk',
-    'Claro y colorido',
-    'Gaming oscuro'
-  ],
-  '3': ['नियॉन आर्केड', 'रेट्रो पिक्सेल', 'प्रीमियम मिनिमल', 'साइबरपंक', 'सरल और रंगीन', 'डार्क गेमिंग'],
-  '4': [
-    'Arcade néon',
-    'Pixel retro',
-    'Minimal premium',
-    'Cyberpunk',
-    'Claro e colorido',
-    'Gaming escuro'
-  ],
-  '5': [
-    'ネオンアーケード',
-    'レトロピクセル',
-    'プレミアムミニマル',
-    'サイバーパンク',
-    'シンプル＆カラフル',
-    'ダークゲーミング'
-  ],
-  '6': ['Neon-Arcade', 'Retro-Pixel', 'Minimal Premium', 'Cyberpunk', 'Klar & bunt', 'Dark Gaming'],
-  '7': [
-    'Arcade néon',
-    'Pixel rétro',
-    'Minimaliste premium',
-    'Cyberpunk',
-    'Clair et coloré',
-    'Gaming sombre'
-  ],
-  '8': [
-    '네온 아케이드',
-    '레트로 픽셀',
-    '프리미엄 미니멀',
-    '사이버펑크',
-    '깔끔하고 다채로운',
-    '다크 게이밍'
-  ],
-  '9': [
-    'Неоновая аркада',
-    'Ретро-пиксель',
-    'Премиум-минимализм',
-    'Киберпанк',
-    'Яркий и простой',
-    'Тёмный игровой'
-  ],
-  '10': [
-    'Neonska arkada',
-    'Retro piksel',
-    'Premium minimalizam',
-    'Cyberpunk',
-    'Čisto i šareno',
-    'Tamni gaming'
-  ],
-  '11': [
-    'Neonska arkada',
-    'Retro piksel',
-    'Premium minimalizam',
-    'Sajberpank',
-    'Čisto i šareno',
-    'Tamni gejming'
-  ],
-  '12': [
-    'Neonska arkada',
-    'Retro piksel',
-    'Premium minimalizam',
-    'Cyberpunk',
-    'Čisto i šareno',
-    'Tamni gaming'
-  ],
-  '13': [
-    'Неонска аркада',
-    'Ретро пиксел',
-    'Премиум минимализам',
-    'Сајберпанк',
-    'Чисто и шарено',
-    'Темно гејминг'
-  ]
-};
-const designLabels21 = [
-  'App design',
-  '应用设计',
-  'Diseño de la app',
-  'ऐप डिज़ाइन',
-  'Design do app',
-  'アプリデザイン',
-  'App-Design',
-  'Design de l’application',
-  '앱 디자인',
-  'Дизайн приложения',
-  'Dizajn aplikacije',
-  'Dizajn aplikacije',
-  'Dizajn aplikacije',
-  'Дизајн на апликацијата',
-  'App design'
-];
 function showDeathBoard() {
   page = 'death';
   const unlockAt = performance.now() + 500;
@@ -3621,11 +3397,7 @@ const show21 = show;
 show = function (p) {
   show21(p);
   nav21(p);
-  if (p === 'settings') {
-    const l = document.createElement('label');
-    l.innerHTML = `${designLabels21[cfg.lang]} <select onchange="cfg.appDesign=this.value;save();applyTheme()">${designs21.map((v, i) => `<option value="${v}" ${(cfg.appDesign || 'retro') === v ? 'selected' : ''}>${(designNamesLocalized15[cfg.lang] || designNames21)[i]}</option>`).join('')}</select>`;
-    screen.append(l);
-  }
+  if (p === 'settings') screen.append(...window.arcadeAppearance.controls());
 };
 const instructions21 = instructions;
 instructions = function (m) {
@@ -9879,6 +9651,11 @@ function speedLevel25(m, n) {
 }
 function resetSetting25(k) {
   if (!Object.prototype.hasOwnProperty.call(defaults25, k)) return false;
+  if (k === 'theme' || k === 'appDesign') {
+    if (!window.arcadeAppearance.update({ [k]: defaults25[k] })) return false;
+    show('settings');
+    return true;
+  }
   const old = cfg[k];
   cfg[k] = defaults25[k];
   if (!save()) {
@@ -9951,10 +9728,10 @@ show = function (p) {
     `<label>${L('Geschwindigkeitsstufe anzeigen', 'Show speed level')} <input type=checkbox ${cfg.speedDisplay25 === undefined || cfg.speedDisplay25 === true ? 'checked' : ''} onchange="cfg.speedDisplay25=this.checked;save()"></label><button onclick="resetData25('scores')">${L('Highscores zurücksetzen', 'Reset highscores')}</button><button onclick="resetData25('stats')">${L('Statistiken zurücksetzen', 'Reset statistics')}</button>`
   );
   for (const label of screen.querySelectorAll('label')) {
-    const control = label.querySelector('input[onchange],select[onchange]');
+    const control = label.querySelector('input[onchange],select[onchange],select[data-appearance]');
     const handler = control?.getAttribute('onchange') || '';
     const key =
-      handler.match(/^cfg\.(\w+)=/)?.[1] || (handler.startsWith('setTrack22(') ? 'track' : null);
+      control?.dataset.appearance || handler.match(/^cfg\.(\w+)=/)?.[1] || (handler.startsWith('setTrack22(') ? 'track' : null);
     if (!Object.prototype.hasOwnProperty.call(defaults25, key)) continue;
     const b = document.createElement('button');
     b.type = 'button';
@@ -9974,228 +9751,6 @@ show = function (p) {
     `<button onclick="testVibration28()">${L('Vibration testen', 'Test vibration')}</button><div id=vibrationStatus28 role=status></div>`
   );
 };
-// Custom interface themes; never change canvas/game colors.
-const themeKeys26 = ['bg', 'panel', 'fg', 'accent', 'edge', 'shadow'];
-function validateTheme26(t) {
-  if (
-    !t ||
-    typeof t !== 'object' ||
-    typeof t.name !== 'string' ||
-    !t.name.trim() ||
-    t.name.length > 40 ||
-    !t.colors
-  )
-    return null;
-  const colors = {};
-  for (const k of themeKeys26) {
-    if (typeof t.colors[k] !== 'string' || !/^#[0-9a-f]{6}$/i.test(t.colors[k])) return null;
-    colors[k] = t.colors[k];
-  }
-  return { name: t.name.trim(), colors };
-}
-function parseTheme26(raw) {
-  if (typeof raw !== 'string' || raw.length > 8192) return null;
-  try {
-    const d = JSON.parse(raw);
-    return d.format === 'pixelrushtheme' && d.version === 1 ? validateTheme26(d.theme) : null;
-  } catch {
-    return null;
-  }
-}
-function themeList26() {
-  return Array.isArray(cfg.customThemes26)
-    ? cfg.customThemes26.slice(0, 20).map(validateTheme26).filter(Boolean)
-    : [];
-}
-function commitTheme26(list, active) {
-  if (
-    list.length > 20 ||
-    list.some((t) => !validateTheme26(t)) ||
-    !Number.isInteger(active) ||
-    active < -1 ||
-    active >= list.length
-  )
-    return false;
-  const old = [cfg.customThemes26, cfg.activeTheme26];
-  cfg.customThemes26 = list;
-  cfg.activeTheme26 = active;
-  if (!save()) {
-    [cfg.customThemes26, cfg.activeTheme26] = old;
-    storageError();
-    return false;
-  }
-  applyTheme();
-  return true;
-}
-const baseTheme26 = applyTheme;
-applyTheme = function () {
-  baseTheme26();
-  const root = document.documentElement;
-  for (const k of themeKeys26) root.style.removeProperty('--' + k);
-  const t = themeList26()[cfg.activeTheme26];
-  if (t) for (const k of themeKeys26) root.style.setProperty('--' + k, t.colors[k]);
-};
-function themeEditor26() {
-  const list = themeList26();
-  const dialog = document.createElement('dialog');
-  const close = () => dialog.close();
-  dialog.addEventListener('close', () => dialog.remove());
-  const el = (tag, text, parent = dialog) => {
-    const e = document.createElement(tag);
-    if (text) e.textContent = text;
-    parent.append(e);
-    return e;
-  };
-  const button = (text, fn, parent = dialog) => {
-    const b = el('button', text, parent);
-    b.type = 'button';
-    b.onclick = fn;
-    return b;
-  };
-  el('h2', L('Eigene Themes', 'Custom themes'));
-  const select = el('select');
-  const option = (name, value) => {
-    const o = el('option', name, select);
-    o.value = value;
-  };
-  option(L('Neues Theme', 'New theme'), -1);
-  list.forEach((t, i) => option(t.name, i));
-  const name = el('input');
-  name.maxLength = 40;
-  name.placeholder = L('Theme-Name', 'Theme name');
-  const preview = el('div');
-  preview.style.cssText = 'padding:12px;border:2px solid;border-radius:6px';
-  const title = el('h2', 'PIXEL RUSH', preview);
-  const sample = el('div', 'START', preview);
-  sample.style.cssText = 'padding:8px;border:1px solid';
-  const inputs = {};
-  for (const k of themeKeys26) {
-    const label = el('label', k);
-    const input = el('input', '', label);
-    input.type = 'color';
-    inputs[k] = input;
-    input.oninput = render;
-  }
-  function render() {
-    preview.style.background = inputs.bg.value;
-    preview.style.color = inputs.fg.value;
-    preview.style.borderColor = inputs.edge.value;
-    title.style.color = inputs.accent.value;
-    sample.style.background = inputs.panel.value;
-    sample.style.borderColor = inputs.edge.value;
-    sample.style.boxShadow = '0 3px ' + inputs.shadow.value;
-  }
-  function load() {
-    const t = list[+select.value];
-    name.value = t?.name || '';
-    const css = getComputedStyle(document.documentElement);
-    for (const k of themeKeys26) {
-      const v = t?.colors[k] || css.getPropertyValue('--' + k).trim();
-      inputs[k].value = /^#[0-9a-f]{6}$/i.test(v) ? v : '#000000';
-    }
-    render();
-  }
-  select.onchange = load;
-  function draft() {
-    return validateTheme26({
-      name: name.value,
-      colors: Object.fromEntries(themeKeys26.map((k) => [k, inputs[k].value]))
-    });
-  }
-  button(L('Speichern', 'Save'), () => {
-    const t = draft(),
-      i = +select.value;
-    if (!t || (i < 0 && list.length >= 20)) {
-      alert(L('Name oder Limit prüfen', 'Check name or limit'));
-      return;
-    }
-    const next = list.slice();
-    if (i < 0) next.push(t);
-    else next[i] = t;
-    if (commitTheme26(next, cfg.activeTheme26 ?? -1)) {
-      close();
-      show('settings');
-    }
-  });
-  button(L('Aktivieren', 'Activate'), () => {
-    if (+select.value >= 0 && commitTheme26(list, +select.value)) {
-      close();
-      show('settings');
-    }
-  });
-  button(L('Standard verwenden', 'Use built-in'), () => {
-    if (commitTheme26(list, -1)) {
-      close();
-      show('settings');
-    }
-  });
-  button(L('Löschen', 'Delete'), () => {
-    const i = +select.value;
-    if (i < 0 || !confirm(L('Theme löschen?', 'Delete theme?'))) return;
-    const a = cfg.activeTheme26 ?? -1;
-    if (
-      commitTheme26(
-        list.filter((_, j) => j !== i),
-        a === i ? -1 : a > i ? a - 1 : a
-      )
-    ) {
-      close();
-      show('settings');
-    }
-  });
-  button(L('Exportieren', 'Export'), () => {
-    const t = draft();
-    if (!t) return;
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify({ format: 'pixelrushtheme', version: 1, theme: t })], {
-        type: 'application/json'
-      })
-    );
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'theme.pixelrushtheme';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  });
-  el('small', importFormat26('.pixelrushtheme'));
-  const file = el('input');
-  file.type = 'file';
-  file.accept = '.pixelrushtheme';
-  file.onchange = async () => {
-    const f = file.files[0];
-    if (!f || f.size > 8192 || list.length >= 20) return;
-    try {
-      const t = parseTheme26(await f.text());
-      if (!t) throw Error();
-      if (!confirm(L('Theme importieren: ', 'Import theme: ') + t.name)) return;
-      if (commitTheme26([...list, t], cfg.activeTheme26 ?? -1)) {
-        close();
-        show('settings');
-      }
-    } catch {
-      alert(L('Ungültiges Theme', 'Invalid theme') + '\n' + importFormat26('.pixelrushtheme'));
-    }
-  };
-  button(L('Schließen', 'Close'), close);
-  document.body.append(dialog);
-  load();
-  dialog.showModal();
-}
-const themeShow26 = show;
-show = function (p) {
-  themeShow26(p);
-  if (p !== 'settings') return;
-  const b = document.createElement('button');
-  b.textContent = L('Eigene Themes / Farbvorschau', 'Custom themes / color preview');
-  b.onclick = themeEditor26;
-  screen.append(b);
-  const select = screen.querySelector('select[onchange^="cfg.appDesign="]');
-  if (select)
-    select.addEventListener('change', () => {
-      commitTheme26(themeList26(), -1);
-    });
-};
-applyTheme();
 
 // Shape tools: one undo snapshot per completed gesture.
 function shapePoints27(tool, x0, y0, x1, y1) {
@@ -10480,7 +10035,7 @@ function validExtras29(d) {
     has('customThemes26') &&
     (!Array.isArray(d.customThemes26) ||
       d.customThemes26.length > 20 ||
-      !d.customThemes26.every(validateTheme26))
+      !d.customThemes26.every(window.arcadeAppearance.validateTheme))
   )
     return false;
   if (
@@ -10673,18 +10228,21 @@ show = function (p) {
   groups[2].push(quick);
   for (const el of [...screen.children]) {
     if (el.tagName === 'H2') continue;
+    if (el.hasAttribute('data-appearance')) {
+      groups[1].push(el);
+      continue;
+    }
     const c = el.querySelector('input[onchange],select[onchange]');
     const h = c?.getAttribute('onchange') || el.getAttribute('onclick') || '';
-    let k = h.match(/^cfg\.(\w+)=/)?.[1];
-    let g =
+    const k = h.match(/^cfg\.(\w+)=/)?.[1];
+    const g =
       el.id === 'restore20'
         ? 4
         : el.id === 'vibrationStatus28' ||
             /testVibration|setTrack22/.test(h) ||
             ['sound', 'vibration', 'musicVolume', 'soundVolume', 'track'].includes(k)
           ? 0
-          : ['theme', 'appDesign', 'effects22', 'glow23', 'particles23', 'eco'].includes(k) ||
-              el.onclick === themeEditor26
+          : ['effects22', 'glow23', 'particles23', 'eco'].includes(k)
             ? 1
             : ['help', 'left22', 'quickRestart24', 'resumeCountdown24', 'speedDisplay25'].includes(
                   k

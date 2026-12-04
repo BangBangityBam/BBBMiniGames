@@ -1,0 +1,142 @@
+html {
+  --bg: #090b18;
+  --panel: #141a30;
+  --fg: #ffffff;
+  --accent: #00e5ff;
+  --edge: #008ca0;
+  --shadow: #050810;
+  --radius: 4px;
+  --face: monospace;
+}
+html[data-design='retro'] {
+  --bg: #20182b;
+  --panel: #382943;
+  --fg: #fff0ce;
+  --accent: #fbbf24;
+  --edge: #826391;
+  --radius: 2px;
+  --face: monospace;
+}
+html[data-design='minimal'] {
+  --bg: #101112;
+  --panel: #222426;
+  --fg: #ffffff;
+  --accent: #ffffff;
+  --edge: #383b40;
+  --radius: 10px;
+  --face: system-ui;
+}
+html[data-design='cyber'] {
+  --bg: #120b20;
+  --panel: #28143c;
+  --fg: #ffffff;
+  --accent: #f72585;
+  --edge: #7942b0;
+  --radius: 3px;
+  --face: monospace;
+}
+html[data-design='clean'] {
+  --bg: #17243b;
+  --panel: #263858;
+  --fg: #f0f4fb;
+  --accent: #91a8ff;
+  --edge: #6479b0;
+  --radius: 12px;
+  --face: system-ui;
+}
+html[data-design='gaming'] {
+  --bg: #0c1117;
+  --panel: #18232d;
+  --fg: #f0f5fa;
+  --accent: #a3e635;
+  --edge: #354652;
+  --radius: 7px;
+  --face: system-ui;
+}
+html[data-theme='light'] {
+  --bg: #eef7fa;
+  --panel: #ffffff;
+  --fg: #142534;
+  --accent: #006b80;
+  --edge: #78a8b4;
+  --shadow: #b8cbd0;
+}
+html[data-theme='light'][data-design='retro'] {
+  --bg: #fff3d9;
+  --panel: #fffaf0;
+  --fg: #382943;
+  --accent: #875000;
+  --edge: #b29a75;
+}
+html[data-theme='light'][data-design='minimal'] {
+  --bg: #f5f5f5;
+  --panel: #ffffff;
+  --fg: #202124;
+  --accent: #202124;
+  --edge: #c8c8c8;
+}
+html[data-theme='light'][data-design='cyber'] {
+  --bg: #f8eafa;
+  --panel: #ffffff;
+  --fg: #361b49;
+  --accent: #b50060;
+  --edge: #a87bc1;
+}
+html[data-theme='light'][data-design='clean'] {
+  --bg: #f0f4fb;
+  --panel: #ffffff;
+  --fg: #19243c;
+  --accent: #4263eb;
+  --edge: #a5b5d5;
+}
+html[data-theme='light'][data-design='gaming'] {
+  --bg: #eef4e6;
+  --panel: #ffffff;
+  --fg: #24321b;
+  --accent: #426800;
+  --edge: #8ca478;
+}
+
+.arcade-theme-editor {
+  box-sizing: border-box;
+  width: min(32rem, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  text-align: start;
+}
+.arcade-theme-editor::backdrop {
+  background: #0009;
+}
+.arcade-theme-editor :is(button, input, select) {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 4px 0;
+  font: inherit;
+}
+.arcade-theme-editor :is(input:not([type='color']), select) {
+  width: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+}
+.arcade-theme-editor button {
+  margin-inline-end: 6px;
+}
+.arcade-theme-editor label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 4px 0;
+}
+.arcade-theme-editor label:has(input[type='file']) {
+  display: grid;
+}

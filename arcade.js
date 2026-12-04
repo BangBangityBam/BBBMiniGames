@@ -2140,7 +2140,7 @@ function paintHazards(collection = hazards, viewer = 0) {
 }
 
 // Shared offline updates and version display
-const releaseVersion = '2.3.48';
+const releaseVersion = '2.3.49';
 const currentWorker = './sw.js?v=' + releaseVersion;
 const updateButton = $('arcadeUpdate');
 const menuOptions = $('menuOptions');
@@ -2319,6 +2319,8 @@ function applyArcadeLanguage() {
   };
   for (const [id, label] of Object.entries(labels)) $(id).textContent = tr(label);
   $('menuGear').setAttribute('aria-label', tr('Einstellungen'));
+  $('arcadeAppearance').textContent = $('appearanceTitle').textContent = window.arcadeAppearance.title();
+  $('appearanceClose').setAttribute('aria-label', tr('Zurück'));
   $('menuOptionsClose').setAttribute('aria-label', tr('Schliessen'));
   for (const status of [updateStatus, storageStatus, $('arcadeNotice')]) {
     if (status.dataset.message) status.textContent = tr(status.dataset.message);
@@ -2347,6 +2349,13 @@ $('menuGear').onclick = () => {
 menuOptions.addEventListener('close', () => {
   $('menuGear').setAttribute('aria-expanded', 'false');
 });
+$('arcadeAppearance').onclick = (event) => {
+  const dialog = $('appearanceOptions');
+  if (dialog.open) return;
+  $('appearanceControls').replaceChildren(...window.arcadeAppearance.controls());
+  dialog.showModal();
+  window.arcadeUi.ignoreRepeatedOpeningClick(dialog, event);
+};
 $('arcadeLanguage').onclick = (event) => window.arcadeUi.chooseLanguage(false, event);
 $('arcadeContentNotice').onclick = () => window.arcadeUi.showContent();
 window.addEventListener('arcadelanguagechange', applyArcadeLanguage);
