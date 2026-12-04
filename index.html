@@ -7,7 +7,7 @@
     <link rel="icon" href="icon-192.png" />
     <meta name="theme-color" content="#10131c" />
     <title>Mini Arcade</title>
-    <link rel="stylesheet" href="./arcade-appearance.css?v=2.3.71" integrity="sha256-5OLRmJhhHCxs2SudvoG8h11fYLgRcVbLtWZ2wy5bX7I=" />
+    <link rel="stylesheet" href="./arcade-appearance.css?v=2.3.72" integrity="sha256-5OLRmJhhHCxs2SudvoG8h11fYLgRcVbLtWZ2wy5bX7I=" />
     <style>
       * {
         box-sizing: border-box;
@@ -1249,7 +1249,11 @@
         justify-content: center;
         font-size: 1.375rem;
       }
+      #onlineLobby > .menu-options-header {
+        flex: none;
+      }
       #onlineLobby .lobby-body {
+        flex: 1 1 auto;
         min-height: 0;
         overflow: auto;
         overscroll-behavior: contain;
@@ -1276,8 +1280,7 @@
       #onlineLobby [data-public-lobbies] button {
         width: 100%;
       }
-      #onlineLobby [data-status]:empty,
-      #onlineLobby [data-peer-settings]:not([data-editing-rules]) > .lobby-rule-actions,
+      #onlineLobby :is([data-status], [data-view]):empty,
       #onlineLobby .lobby-fields:has(> label > [data-custom-toggle]:not(:checked)) > .lobby-rule-fields {
         display: none;
       }
@@ -1381,28 +1384,50 @@
       #onlineLobby [data-lobby-slots] [data-ready] {
         border-inline-start: 3px solid #4ade80;
       }
+      #onlineLobby .lobby-dock {
+        display: grid;
+        flex: none;
+        min-width: 0;
+        gap: 6px;
+        padding: 8px 12px;
+        border-top: 1px solid var(--edge, #52637e);
+        background: var(--panel, #151b29);
+      }
+      #onlineLobby .lobby-dock-actions {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        gap: 6px;
+      }
       #onlineLobby .lobby-invite-actions {
         display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
         gap: 6px;
         min-width: 0;
       }
-      #onlineLobby .lobby-actions.lobby-play-actions {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+      #onlineLobby .lobby-invite-actions input {
+        box-sizing: border-box;
       }
-      #menu #onlineLobby .lobby-play-actions button {
+      #onlineLobby .lobby-invite-actions p {
+        grid-column: 1 / -1;
+        margin: 0;
+      }
+      #menu #onlineLobby .lobby-dock button {
         justify-content: center;
         text-align: center;
+        font-size: .875rem;
+        padding-inline: 4px;
       }
-      #onlineLobby .lobby-play-actions:has(> :is([data-ready-toggle], [data-start-friend])[hidden]) {
-        grid-template-columns: 1fr;
-      }
-      #onlineLobby :is(.lobby-play-actions, .lobby-invite-actions):not(:has(> :not([hidden]))),
+      #onlineLobby :is(.lobby-dock-actions, .lobby-invite-actions):not(:has(> :not([hidden]))),
       #onlineLobby :is([data-lobby-rules], [data-lobby-slots], [data-lobby-host-options], [data-lobby-custom])[hidden],
       #onlineLobby [data-editing-rules] [data-setup-only],
-      #onlineLobby:has([data-editing-rules]) :is([data-lobby-rules], [data-lobby-slots], .lobby-invite-actions) {
+      #onlineLobby:has([data-peer-settings][hidden], [data-editing-rules]) .lobby-setup-actions,
+      #onlineLobby:has([data-editing-rules]) :is([data-lobby-rules], [data-lobby-slots], .lobby-invite-actions, .lobby-play-actions),
+      #onlineLobby:has([data-peer-settings][hidden]):not(:has(.lobby-dock :is([data-ready-toggle], [data-start-friend], [data-create-invite], [data-link], [data-invite-status]):not([hidden]))) .lobby-dock {
         display: none;
       }
-      #menu #onlineLobby [data-start-friend]:enabled {
+      #menu #onlineLobby :is([data-start-friend], [data-save-rules]):enabled,
+      #menu #onlineLobby [data-ready-toggle][aria-pressed="true"] {
         background: var(--bg, #263e5b);
         border-color: var(--accent, #6e99c9);
       }
@@ -1608,13 +1633,9 @@
                   <label>Täuschungseffekt <input type="checkbox" data-trust-illusion checked></label>
                 </div>
               </div>
-              <div class="lobby-actions" data-setup-only>
-                <button type="button" data-create-friend>Freundeslobby erstellen</button>
-                <button type="button" data-search-public>Öffentliche Lobbys</button>
-              </div>
               <ul class="lobby-actions" data-public-lobbies data-setup-only aria-label="Öffentliche Lobbys" hidden></ul>
               <details class="lobby-disclosure" data-peer-options data-setup-only>
-                <summary>Spieleroptionen und Direktverbindung</summary>
+                <summary>Spieleroptionen</summary>
                 <div class="lobby-fields" data-settings="pixel">
                   <label>P1 <select data-skill0><option value="none">Classic</option><option value="shield">Shield</option><option value="freeze">Freeze</option></select></label>
                   <label>P2 <select data-skill1><option value="none">Classic</option><option value="shield">Shield</option><option value="freeze">Freeze</option></select></label>
@@ -1642,13 +1663,9 @@
                 <button type="button" data-create>Peer-to-Peer-Lobby erstellen</button>
                 <button type="button" data-start disabled>Spiel starten</button>
               </details>
-              <div class="lobby-actions lobby-rule-actions">
-                <button type="button" data-save-rules hidden>Regeln speichern</button>
-                <button type="button" data-cancel-rules hidden>Abbrechen</button>
-              </div>
             </section>
             <details class="lobby-disclosure" data-join>
-              <summary>Mit Einladungslink beitreten</summary>
+              <summary>Per Link beitreten</summary>
               <form>
                 <label for="authorityInvite">Einladungslink</label>
                 <input id="authorityInvite" type="password" inputmode="url" maxlength="2048"
@@ -1666,10 +1683,6 @@
             </section>
             <p data-rules-status role="status" hidden></p>
             <ol data-lobby-slots role="list" aria-label="Spielerplätze" hidden></ol>
-            <div class="lobby-actions lobby-play-actions">
-              <button type="button" data-ready-toggle aria-pressed="false" hidden>Bereit</button>
-              <button type="button" data-start-friend hidden disabled>Starten</button>
-            </div>
             <p data-ready-status role="status" hidden></p>
             <p data-start-status role="status" hidden></p>
             <details data-pixel-profile hidden>
@@ -1706,12 +1719,6 @@
               </form>
               <p data-trust-profile-status role="status" hidden></p>
             </details>
-            <div class="lobby-invite-actions">
-              <button type="button" data-create-invite hidden>Einladen</button>
-              <input data-link aria-label="Einladungslink" readonly hidden>
-              <button type="button" data-copy-invite hidden>Link kopieren</button>
-              <p data-invite-status role="status" hidden></p>
-            </div>
             <details class="lobby-disclosure" data-lobby-host-options hidden>
               <summary>Lobby-Optionen</summary>
               <div class="lobby-actions">
@@ -1728,6 +1735,26 @@
               <button type="button" data-right aria-label="Rechts" disabled>→</button>
               <button type="button" data-pull hidden disabled>Pull</button>
               <button type="button" data-skill hidden disabled>Skill</button>
+            </div>
+          </div>
+          <div class="lobby-dock">
+            <div class="lobby-invite-actions">
+              <input data-link aria-label="Einladungslink" readonly hidden>
+              <button type="button" data-copy-invite hidden>Link kopieren</button>
+              <p data-invite-status role="status" hidden></p>
+            </div>
+            <div class="lobby-dock-actions lobby-setup-actions">
+              <button type="button" data-create-friend>Lobby erstellen</button>
+              <button type="button" data-search-public>Öffentliche Lobbys</button>
+            </div>
+            <div class="lobby-dock-actions lobby-play-actions">
+              <button type="button" data-ready-toggle aria-pressed="false" hidden>Bereit</button>
+              <button type="button" data-start-friend hidden disabled>Starten</button>
+              <button type="button" data-create-invite hidden>Einladen</button>
+            </div>
+            <div class="lobby-dock-actions lobby-rule-actions">
+              <button type="button" data-cancel-rules hidden>Abbrechen</button>
+              <button type="button" data-save-rules hidden>Speichern</button>
             </div>
           </div>
         </dialog>
@@ -1811,14 +1838,14 @@
     </main>
     <script
       defer
-      src="./arcade-preferences.js?v=2.3.71"
+      src="./arcade-preferences.js?v=2.3.72"
       integrity="sha256-dkfgJcH9ZkNZKAs4K67GDH745DztRVWyHJV2/Ta/+Ho="
     ></script>
-    <script defer src="./arcade-appearance.js?v=2.3.71" integrity="sha256-2GTdMEx4nLBEYenuvUEZ6uaGnQfuNs+wANENQtVNo2g="></script>
+    <script defer src="./arcade-appearance.js?v=2.3.72" integrity="sha256-2GTdMEx4nLBEYenuvUEZ6uaGnQfuNs+wANENQtVNo2g="></script>
     <script
       defer
-      src="./arcade.js?v=2.3.71"
-      integrity="sha256-aGaBZEVN4HwYkqCaAVTArp3KXXrU/oRKBA6iHWqfqWo="
+      src="./arcade.js?v=2.3.72"
+      integrity="sha256-85Q+iR7apdojkS5j4d4smpQY1nJa9JEofnprzDsb52w="
       onerror="
         const status = document.getElementById('arcadeNotice');
         const message =
@@ -1839,6 +1866,6 @@
     <script defer src="./arena-view.js" integrity="sha256-8Jv2nMnDN4KzyIVgDWtpZCzM7DO6aDOt16a3PtSVwBo="></script>
     <script defer src="./authority-config.js" integrity="sha256-ovgW4NyTbJBKCkUyXnQR1Zd6r0UjPVw8eHlOzp15qOA="></script>
     <script defer src="./authority-client.js" integrity="sha256-f5xx05cm8S3x7ZgV5EbWtztwJyrBCxWX6ADwy8W10fM="></script>
-    <script defer src="./lobby.js" integrity="sha256-rux1j8u7apRZdvRmFeRKvUUaEarqjJxicwegh56BkDg="></script>
+    <script defer src="./lobby.js" integrity="sha256-q8S/ARhA8e7Utb76ijBVDaXVzUW8IfuWXO8iyR/9nIg="></script>
   </body>
 </html>

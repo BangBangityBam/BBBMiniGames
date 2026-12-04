@@ -440,8 +440,13 @@
     lobbyHostOptions.hidden = editRules.hidden && fillFriend.hidden;
     const fillLabel = lobby.filling ? 'Öffentliche Suche abbrechen' : 'Freie Plätze öffentlich auffüllen';
     if (fillFriend.textContent !== fillLabel) fillFriend.textContent = fillLabel;
-    const startLabel = isEarlyStart(lobby) ? `Jetzt mit ${lobby.players.length} Spielern starten` : 'Starten';
-    if (startFriend.textContent !== startLabel) startFriend.textContent = startLabel;
+    const early = isEarlyStart(lobby);
+    const startLabel = early ? `Start (${lobby.players.length})` : 'Starten';
+    if (startFriend.textContent !== startLabel) {
+      startFriend.textContent = startLabel;
+      if (early) startFriend.setAttribute('aria-label', `Mit ${lobby.players.length} Spielern starten`);
+      else startFriend.removeAttribute('aria-label');
+    }
     fillFriend.disabled = lobbyWritePending;
     startFriend.hidden = !hostWaiting || rulesRevision !== null;
     startFriend.disabled = lobbyWritePending || !canStartFriend(lobby);
