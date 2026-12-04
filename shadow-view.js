@@ -44,13 +44,14 @@ function draw(parent,index,tag,attrs,label){
   node=replacement;
  }
  update(node,attrs,label);
+ return node;
 }
 
 function trim(parent,count){
  while(parent.childElementCount>count)parent.lastElementChild.remove();
 }
 
-function render(s,previous){
+function render(s,previous,allowLocalMovement=false){
  if(!document.createElementNS)return null;
  let root=previous,frame=frames.get(root);
  if(!frame){
@@ -79,7 +80,7 @@ function render(s,previous){
  }
  trim(hazards,s.hazards.length);
  function number(layer,index,p,i){
-  draw(layer,index,'text',{x:p.x,y:p.y+3.5,fill:'#101018','text-anchor':'middle','font-size':10,'font-weight':700},String(i+1));
+  return draw(layer,index,'text',{x:p.x,y:p.y+3.5,fill:'#101018','text-anchor':'middle','font-size':10,'font-weight':700},String(i+1));
  }
  let shadowIndex=0;
  for(const p of s.shadows){
@@ -102,12 +103,19 @@ function render(s,previous){
   trim(frame.mask,index);
  }
  let playerIndex=0;
+ const movement=window.TrustView;
+ const localViewer=allowLocalMovement&&s.variant==='Classic'&&!s.custom&&s.players[s.viewer]?.alive
+  ?s.viewer:null;
+ if(localViewer===null)movement?.stopLocalMovement(root);
  function drawPlayer(i){
   const p=s.players[i];
   if(!p.alive)return;
   const own=expanded&&i===s.viewer;
-  draw(players,playerIndex++,'circle',{cx:p.x,cy:p.y,r:expanded?10:7,fill:color(i),stroke:own||p.protectedUntil>s.clock?'white':'black','stroke-width':own?3:2});
-  if(expanded)number(players,playerIndex++,p,i);
+  const local=i===localViewer&&movement;
+  const position=local?{}:{cx:p.x,cy:p.y};
+  const marker=draw(players,playerIndex++,'circle',{...position,r:expanded?10:7,fill:color(i),stroke:own||p.protectedUntil>s.clock?'white':'black','stroke-width':own?3:2});
+  const label=expanded?number(players,playerIndex++,p,i):null;
+  if(local)movement.trackLocalPlayer(root,marker,p,label);
  }
  for(const [i] of s.players.entries())if(!expanded||i!==s.viewer)drawPlayer(i);
  if(expanded&&s.players[s.viewer])drawPlayer(s.viewer);

@@ -12,25 +12,43 @@ function summary(s){
 }
 const ns='http://www.w3.org/2000/svg';
 const layouts=new WeakMap();
+const localPlayers=new WeakMap();
 const playerSpeed=130;
-// Trust's standard speed and the server's input lifetime bound the preview.
+// Standard movement speed and the server's input lifetime bound the preview.
 const maxLead=playerSpeed*.25;
 
-function paintPlayer(player,x,y){
- update(player,{cx:x,cy:y});
+function paintLocalPlayer(local,x,y){
+ update(local.player,{cx:x,cy:y});
+ if(local.label)update(local.label,{x,y:y+3.5});
 }
 
 function stopLocalMovement(root){
- const layout=layouts.get(root);
- const local=layout?.local;
+ const local=localPlayers.get(root);
  if(!local)return;
  cancelAnimationFrame(local.frame);
- paintPlayer(local.player,local.board.x,local.board.y);
- layout.local=null;
+ paintLocalPlayer(local,local.board.x,local.board.y);
+ localPlayers.delete(root);
+}
+
+function trackLocalPlayer(root,player,board,label){
+ let local=localPlayers.get(root);
+ if(!local||local.player!==player||local.board.protectedUntil!==board.protectedUntil){
+  stopLocalMovement(root);
+  local={player,dx:0,dy:0,frame:0,settleAt:0};
+  localPlayers.set(root,local);
+ }
+ local.board=board;
+ local.label=label;
+ if(!local.frame){
+  local.x=board.x;
+  local.y=board.y;
+ }
+ paintLocalPlayer(local,local.x,local.y);
+ return local;
 }
 
 function moveLocally(root,x,y){
- const local=layouts.get(root)?.local;
+ const local=localPlayers.get(root);
  if(!local||local.dx===x&&local.dy===y)return;
  local.dx=x;
  local.dy=y;
@@ -63,7 +81,7 @@ function advanceLocalPlayer(local,time){
    local.y=board.y;
   }
  }
- paintPlayer(local.player,local.x,local.y);
+ paintLocalPlayer(local,local.x,local.y);
  if(length||local.x!==board.x||local.y!==board.y){
   local.frame=requestAnimationFrame(next=>advanceLocalPlayer(local,next));
  }
@@ -120,18 +138,9 @@ function render(s,previous,allowLocalMovement=false){
   layout={single,boards,caption};
   layouts.set(root,layout);
  }
+ let local;
  if(single&&allowLocalMovement&&s.variant==='Classic'&&!s.custom&&s.board.alive&&!s.board.reverse){
-  const player=layout.boards[0].player;
-  if(!layout.local||layout.local.board.protectedUntil!==s.board.protectedUntil){
-   stopLocalMovement(root);
-   layout.local={player,x:s.board.x,y:s.board.y,dx:0,dy:0,frame:0,settleAt:0};
-  }
-  const local=layout.local;
-  local.board=s.board;
-  if(!local.frame){
-   local.x=s.board.x;
-   local.y=s.board.y;
-  }
+  local=trackLocalPlayer(root,layout.boards[0].player,s.board);
  }else stopLocalMovement(root);
  const text=summary(s);
  update(root,{'aria-label':text});
@@ -151,7 +160,7 @@ function render(s,previous,allowLocalMovement=false){
    }
   }
   while(board.hazards.childElementCount>index)board.hazards.lastElementChild.remove();
-  const position=layout.local??p;
+  const position=local??p;
   update(board.player,{display:p.alive?'inline':'none',cx:position.x,cy:position.y,opacity:p.protectedUntil>s.clock?.5:1});
   const label=single?'Du · P'+(i+1):'P'+(i+1);
   update(board.label,{},label+(p.reverse?' ↔':''));
@@ -162,5 +171,5 @@ function render(s,previous,allowLocalMovement=false){
  update(layout.caption,{},caption);
  return root;
 }
-window.TrustView={render,summary,moveLocally,stopLocalMovement};
+window.TrustView={render,summary,moveLocally,stopLocalMovement,trackLocalPlayer};
 })();
