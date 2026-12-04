@@ -13,6 +13,9 @@ function result(s){
 function summary(s){return boards(s).map(([i,b])=>`Spieler ${i+1} | ${b.score} Punkte${b.alive?'':' | Ausgeschieden'}${b.shield>0?' | Schutz':''}\n`+b.rows.slice(0,12).reverse().map((g,j)=>Array.from({length:7},(_,x)=>j===11&&x===b.player?'●':g>=0&&g!==x?'■':'·').join(' ')).join('\n')).join('\n\n')+(s.type==='coop'?'\nLeben: '+s.lives:'')+(s.teamScore===undefined?'':' | Team: '+s.teamScore)+(s.count>0?' | Start: '+Math.ceil(s.count):'')+(s.remaining!=null?' | Zeit: '+Math.ceil(s.remaining)+' s':'')+(s.ended?' | '+result(s):'');}
 const layouts=new WeakMap();
 let nextClip=0;
+const snapshotTimeout=320;
+const maxPrediction=3;
+const tileRowCount=13+maxPrediction;
 
 function update(node,attrs){
  for(const [key,value] of Object.entries(attrs)){
@@ -38,7 +41,7 @@ function createBoard(root,column){
  element('rect',{x,y:20,width:140,height:240},clip);
  const viewport=element('g',{'clip-path':`url(#${clipId})`},field);
  const rows=element('g',{},viewport);
- const tiles=Array.from({length:98},(_,i)=>({
+ const tiles=Array.from({length:tileRowCount*7},(_,i)=>({
   node:element('rect',{x:x+i%7*20+1,y:241-Math.floor(i/7)*20,width:18,height:18,'stroke-width':.5,rx:2},rows),
  }));
  const decorations=element('g',{},rows);
@@ -54,16 +57,35 @@ function showLocalLane(root,lane){
 }
 
 function showRowOffset(board,progress){
- board.shownProgress=progress;
  update(board.rows,{transform:`translate(0 ${(progress-board.rowScore)*20})`});
+}
+
+function predictedProgress(motion,time){
+ const elapsed=Math.max(0,Math.min(snapshotTimeout,time-motion.receivedAt));
+ return Math.min(motion.limit,motion.start+elapsed*motion.rate);
+}
+
+function scheduleFall(root,layout){
+ if(layout.frame||!layout.columns.some(board=>board.motion))return;
+ function fall(time){
+  layout.frame=0;
+  if(!root.isConnected)return;
+  for(const board of layout.columns){
+   if(!board.motion)continue;
+   showRowOffset(board,predictedProgress(board.motion,time));
+   if(time-board.motion.receivedAt>=snapshotTimeout)board.motion=null;
+  }
+  if(layout.columns.some(board=>board.motion))layout.frame=requestAnimationFrame(fall);
+ }
+ layout.frame=requestAnimationFrame(fall);
 }
 
 function render(s,previous,localLane){
  if(!document.createElementNS)return null;
  const visibleBoards=boards(s),width=s.board?156:304;
  let root=previous,layout=layouts.get(root);
- if(layout?.frame)cancelAnimationFrame(layout.frame);
  if(!layout||layout.width!==width||layout.columns.length!==visibleBoards.length){
+  if(layout?.frame)cancelAnimationFrame(layout.frame);
   root=element('svg',{viewBox:`0 0 ${width} 310`,width:'100%',role:'img'});
   const columns=visibleBoards.map((_,index)=>createBoard(root,index));
   const footer=element('text',{x:width/2,y:278,'text-anchor':'middle',fill:'currentColor','font-size':12},root);
@@ -71,13 +93,8 @@ function render(s,previous,localLane){
   layout={width,columns,footer,phase};
   layouts.set(root,layout);
  }
- const now=performance.now(), intervalMs=now-layout.receivedAt;
+ const now=performance.now();
  const active=!(s.count>0||s.ended||s.waitingForPlayers||s.rotationLeft>0);
- const animate=active&&layout.active&&intervalMs>0&&intervalMs<=320;
- const moving=[];
- layout.receivedAt=now;
- layout.active=active;
- layout.frame=0;
  update(root,{'aria-label':summary(s)});
  for(const [column,[i,b]] of visibleBoards.entries()){
   const board=layout.columns[column];
@@ -90,18 +107,24 @@ function render(s,previous,localLane){
   const playerColor=/^#[0-9a-f]{6}$/i.test(b.playerColor||'')?b.playerColor:i?'#f6c65b':'#55e5e5';
   const offset=Number.isFinite(b.offset)?Math.max(0,Math.min(1,b.offset)):0;
   const progress=b.score+offset;
-  const advance=progress-board.confirmedProgress;
-  const speed=advance/intervalMs;
-  const smooth=animate&&b.alive&&board.alive&&!(b.freeze>0)&&speed>0&&advance<=2;
-  // Use the latest server progress as the start of the projection. Hold briefly
-  // if a slightly late snapshot is behind what has already been drawn.
-  const start=smooth?Math.max(progress,Math.min(board.shownProgress,progress+.25)):progress;
+  const rate=Number.isInteger(s.difficulty)&&s.difficulty>=0
+   ?window.PixelOnline?.fallingSpeed?.(s.difficulty,b.score)/1000:0;
   board.rowScore=b.score;
-  board.confirmedProgress=progress;
-  board.alive=b.alive;
-  showRowOffset(board,start);
-  if(smooth)moving.push({board,start,progress,speed});
-  for(let j=0;j<14;j++){
+  if(active&&b.alive&&!(b.freeze>0)&&Number.isFinite(rate)&&rate>0){
+   const previous=board.motion;
+   const shown=previous&&now-previous.receivedAt<snapshotTimeout
+    ? predictedProgress(previous,now):progress;
+   const start=Math.abs(progress-shown)<1?shown:progress;
+   // Keep the current position when packets arrive unevenly. Correct small
+   // server differences through velocity, so a correction never stops the rows.
+   const correction=Math.max(-rate*.35,Math.min(rate*.35,(progress-start)/180));
+   board.motion={start,rate:rate+correction,receivedAt:now,limit:progress+maxPrediction};
+   showRowOffset(board,start);
+  }else{
+   board.motion=null;
+   showRowOffset(board,progress);
+  }
+  for(let j=0;j<tileRowCount;j++){
    const gap=b.rows[j],visual=b.rowVisual?.[j];
    const hidden=!!visual?.hidden,fill=hidden?playerColor:visual?.color||'#202c40';
    const last=board.appearance[j];
@@ -128,19 +151,7 @@ function render(s,previous,localLane){
  const phase=s.ended?result(s):s.count>0?`Start: ${Math.ceil(s.count)}`:s.remaining!=null?`Zeit: ${Math.ceil(s.remaining)} s`:s.variant==='reverse'?'Umkehrmodus':s.variant==='rotation'?'Random Rotation':'';
  if(layout.footer.textContent!==footer)layout.footer.textContent=footer;
  if(layout.phase.textContent!==phase)layout.phase.textContent=phase;
- if(moving.length){
-  const duration=Math.min(160,intervalMs);
-  function fall(time){
-   layout.frame=0;
-   if(!root.isConnected)return;
-   const elapsed=Math.max(0,Math.min(duration,time-now));
-   for(const {board,start,progress,speed} of moving){
-    showRowOffset(board,Math.max(start,progress+Math.min(1,elapsed*speed)));
-   }
-   if(elapsed<duration)layout.frame=requestAnimationFrame(fall);
-  }
-  layout.frame=requestAnimationFrame(fall);
- }
+ scheduleFall(root,layout);
  return root;
 }
 window.PixelView={render,summary,showLocalLane};
