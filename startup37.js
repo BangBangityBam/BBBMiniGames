@@ -1,6 +1,6 @@
 (async () => {
-  const version = '2.3.66';
-  const expectedHash = 'be7a55566be9f99b952b0ef1e242854c988c60087a5bc6e4415463cd660adcb7';
+  const version = '2.3.67';
+  const expectedHash = '918053212ee93d4b1889f6c9a885256e1d0ea604a7b80272e463307a116f738c';
   const scriptURL = './game.js?v=' + version;
   if (window.arcadeUi?.selectedLanguage() === null) {
     location.replace('./index.html?language=1');
