@@ -1136,6 +1136,9 @@ body.menu-page:not(.playing) #screen nav button {
 body.menu-page:not(.playing) #screen nav :is(.play-action, .resume-action) {
   grid-column: 1 / -1;
 }
+body.menu-page:not(.playing) #screen nav:has(.play-action + .resume-action) :is(.play-action, .play-action + .resume-action) {
+  grid-column: auto;
+}
 @media (max-width: 300px) {
   body.menu-page:not(.playing) #screen nav {
     grid-template-columns: minmax(0, 1fr);
@@ -1171,30 +1174,6 @@ body.menu-page:not(.playing) select:focus-visible {
   letter-spacing: normal;
   overflow-wrap: anywhere;
 }
-.character-page .character-heading:has(.character-play:not([hidden])) {
-  position: sticky;
-  top: env(safe-area-inset-top);
-  z-index: 5;
-  grid-template-columns: 44px minmax(0, 1fr) fit-content(40%);
-  background: var(--bg, #10141e);
-}
-html:has(.character-play:not([hidden])) {
-  scroll-padding-top: calc(56px + env(safe-area-inset-top));
-}
-.character-play:not([hidden]) {
-  display: grid;
-  place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 6px 10px;
-  border-radius: var(--radius, 9px);
-  background: var(--accent, #70e6bd);
-  color: var(--bg, #10141e);
-  font-size: .9rem;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-  text-decoration: none;
-}
 .character-page #navBack {
   position: static;
   grid-column: 1;
@@ -1203,7 +1182,6 @@ html:has(.character-play:not([hidden])) {
 .character-page #screen button:focus-visible,
 .character-page #screen input:focus-visible,
 .character-page #screen select:focus-visible,
-.character-page .character-play:focus-visible,
 .character-page #navBack:focus-visible {
   outline: 2px solid var(--accent, #70e6bd);
   outline-offset: 2px;

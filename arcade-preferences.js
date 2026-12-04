@@ -2469,6 +2469,20 @@
       'Да се паузира рундата и да се вратиме во менито на играта?'
     ],
     [
+      'Neue Runde',
+      'New round',
+      '新一局',
+      'Nueva partida',
+      'नया राउंड',
+      'Nova ronda',
+      '新しいラウンド',
+      'Nouvelle partie',
+      '새 라운드',
+      'Новый раунд',
+      'Nova runda',
+      'Нова рунда'
+    ],
+    [
       'Pausierte Runde ersetzen?',
       'Replace the paused round?',
       '替换已暂停的对局？',
@@ -2908,6 +2922,20 @@
     dialog.addEventListener('close', () => dialog.remove(), { once: true });
     return dialog;
   }
+  function confirmRoundReplacement(startNewRound) {
+    if (document.querySelector('#replaceRoundDialog')) return;
+    const dialog = modal('replaceRoundDialog', translate('Pausierte Runde ersetzen?'), true);
+    const actions = document.createElement('div');
+    const back = action('Zurück', () => dialog.close());
+    back.autofocus = true;
+    actions.append(back, action('Neue Runde', () => dialog.close('replace')));
+    dialog.append(actions);
+    dialog.addEventListener('close', () => {
+      if (dialog.returnValue === 'replace') startNewRound();
+    }, {once: true});
+    document.body.append(dialog);
+    dialog.showModal();
+  }
   function chooseLanguage(first = false, openingClick) {
     if (document.querySelector('#localeDialog')) return;
     const dialog = modal('localeDialog', translate('Sprache auswählen'), !first);
@@ -3111,6 +3139,7 @@
     restoreEntries,
     selectedLanguage,
     ignoreRepeatedOpeningClick,
+    confirmRoundReplacement,
     chooseLanguage,
     contentAccepted,
     showContent,

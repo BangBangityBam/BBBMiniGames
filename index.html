@@ -7,7 +7,7 @@
     <link rel="icon" href="icon-192.png" />
     <meta name="theme-color" content="#10131c" />
     <title>Mini Arcade</title>
-    <link rel="stylesheet" href="./arcade-appearance.css?v=2.3.75" integrity="sha256-5OLRmJhhHCxs2SudvoG8h11fYLgRcVbLtWZ2wy5bX7I=" />
+    <link rel="stylesheet" href="./arcade-appearance.css?v=2.3.76" integrity="sha256-pRDzRdLGZTPwC8dkatukt18oAmw0gS3YifGRK9+xfNc=" />
     <style>
       * {
         box-sizing: border-box;
@@ -866,6 +866,9 @@
       #sub #continueRound {
         border-color: var(--game-accent);
         text-align: center;
+      }
+      #sub:has(#continueRound:not([hidden])) > :is(#continueRound, #play) {
+        grid-column: auto;
       }
       #sub #tagline {
         margin-bottom: 5px;
@@ -1844,14 +1847,14 @@
     </main>
     <script
       defer
-      src="./arcade-preferences.js?v=2.3.75"
-      integrity="sha256-dkfgJcH9ZkNZKAs4K67GDH745DztRVWyHJV2/Ta/+Ho="
+      src="./arcade-preferences.js?v=2.3.76"
+      integrity="sha256-hswMh+5pOn0SqE0zy38WVUbho9YxhvLYrb/7a1UFoQQ="
     ></script>
-    <script defer src="./arcade-appearance.js?v=2.3.75" integrity="sha256-2GTdMEx4nLBEYenuvUEZ6uaGnQfuNs+wANENQtVNo2g="></script>
+    <script defer src="./arcade-appearance.js?v=2.3.76" integrity="sha256-2GTdMEx4nLBEYenuvUEZ6uaGnQfuNs+wANENQtVNo2g="></script>
     <script
       defer
-      src="./arcade.js?v=2.3.75"
-      integrity="sha256-rilRzy1Ykjt8jNUvVfamCEsTgeu0g/cwOZ5FQ6WZgyQ="
+      src="./arcade.js?v=2.3.76"
+      integrity="sha256-4hqQVi6X5RmH0PKCO0EMQ0ShcCRmr4xC/6kH+HA9VmU="
       onerror="
         const status = document.getElementById('arcadeNotice');
         const message =

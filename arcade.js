@@ -643,7 +643,10 @@ function screen(which) {
   $('sub').hidden = which !== 'sub';
   $('skillPlay').hidden = !soloSkills[mode].length;
   updateSkillButton();
-  if (which === 'sub') $('continueRound').hidden = !readSuspendedRound();
+  if (which === 'sub') {
+    $('continueRound').hidden = !readSuspendedRound();
+    updatePlayLabel();
+  }
   $('panel').hidden = which !== 'panel';
   c.hidden = which !== 'play';
   $('actions').hidden = which !== 'play';
@@ -1224,9 +1227,11 @@ function rulesFor(settings) {
   return ready;
 }
 
-function start(skill = null) {
-  if (!running && !paused && (readSuspendedRound() || rawRoundExists()) &&
-      !confirm(tr('Pausierte Runde ersetzen?'))) return;
+function start(skill = null, replacePaused = false) {
+  if (!running && !paused && !replacePaused && (readSuspendedRound() || rawRoundExists())) {
+    window.arcadeUi.confirmRoundReplacement(() => start(skill, true));
+    return;
+  }
   clearSuspendedRound();
   stop();
   run = rulesFor(cfg);
@@ -2140,7 +2145,7 @@ function paintHazards(collection = hazards, viewer = 0) {
 }
 
 // Shared offline updates and version display
-const releaseVersion = '2.3.75';
+const releaseVersion = '2.3.76';
 const currentWorker = './sw.js?v=' + releaseVersion;
 const updateButton = $('arcadeUpdate');
 const menuOptions = $('menuOptions');
@@ -2325,7 +2330,7 @@ function applyArcadeLanguage() {
   for (const status of [updateStatus, storageStatus, $('arcadeNotice')]) {
     if (status.dataset.message) status.textContent = tr(status.dataset.message);
   }
-  $('play').textContent = '▶ ' + tr('Spielen');
+  updatePlayLabel();
   $('skillPlay').textContent = tr('Skill-Modus');
   updateControlButton();
   $('joy').querySelector('span').textContent = tr('Berühren & ziehen');
@@ -2340,6 +2345,9 @@ function applyArcadeLanguage() {
   }
   if (!$('game').hidden) $('back').textContent = backLabel($('game').dataset.screen);
   announceStorage();
+}
+function updatePlayLabel() {
+  $('play').textContent = '▶ ' + tr($('continueRound').hidden ? 'Spielen' : 'Neue Runde');
 }
 $('menuGear').onclick = () => {
   if (menuOptions.open) return;
@@ -2597,7 +2605,7 @@ trustVersusEntry.onclick = () => {
   }
   const saved = loadTrustRound(false);
   if (saved) button(menu, 'Fortsetzen', () => startTrustVersus(saved.skills, false, saved));
-  button(menu, 'Spielen', () => startTrustVersus(selections.map(s=>s.value)));
+  button(menu, saved ? 'Neue Runde' : 'Spielen', () => startTrustVersus(selections.map(s=>s.value)));
 };
 const pendingTrustRounds = new Map();
 const trustSaveKey = coop => coop ? 'miniArcade.trustCoop.v1' : 'miniArcade.trustVersus.round';
@@ -2620,10 +2628,13 @@ trustCoopEntry.onclick = () => {
   explainFixedSkill(menu, 'focus');
   const saved = loadTrustRound(true);
   if (saved) button(menu, 'Fortsetzen', () => startTrustVersus(saved.skills, true, saved));
-  button(menu, 'Spielen', () => startTrustVersus(['focus', 'focus'], true));
+  button(menu, saved ? 'Neue Runde' : 'Spielen', () => startTrustVersus(['focus', 'focus'], true));
 };
-function startTrustVersus(skills, coop = false, saved = null) {
-  if (!saved && (pendingTrustRounds.get(coop) || hasCheckpoint(trustSaveKey(coop))) && !confirm(tr('Pausierte Runde ersetzen?'))) return;
+function startTrustVersus(skills, coop = false, saved = null, replacePaused = false) {
+  if (!saved && !replacePaused && (pendingTrustRounds.get(coop) || hasCheckpoint(trustSaveKey(coop)))) {
+    window.arcadeUi.confirmRoundReplacement(() => startTrustVersus(skills, coop, saved, true));
+    return;
+  }
   const rules = rulesFor(saved ? normalizeConfig(saved.config, 2) : cfg);
   const backdropImage = makeMatchBackdrop(rules);
   const host = panel('Trust Your Eyes · ' + (coop ? 'CO-OP' : 'Versus'));
@@ -2845,7 +2856,7 @@ sharedCoopEntry.onclick = () => {
     : soloSkills[gameMode];
   const choices = [0, 1].map(i => playerSkillSelect(menu, i, skills));
   if (gameMode === 0) explainFixedSkill(menu, 'pull');
-  button(menu,'Spielen',()=>startSharedCoop(gameMode,choices.map(s=>s.value)));
+  button(menu, saved ? 'Neue Runde' : 'Spielen', () => startSharedCoop(gameMode, choices.map(s => s.value)));
 };
 const sharedCoopStorage = 'miniArcade.sharedCoop.v1';
 const sharedCoopRounds = new Map();
@@ -2888,9 +2899,11 @@ function sharedCoopRound(id) {
   return sharedCoopRounds.get(id) ?? legacySharedRounds.get(id);
 }
 
-function startSharedCoop(gameMode,skills,saved=null){
-  if (!saved && (sharedCoopRound(gameMode) || hasCheckpoint(sharedCoopStorage + '.' + gameMode)) &&
-      !confirm(tr('Pausierte Runde ersetzen?'))) return;
+function startSharedCoop(gameMode, skills, saved = null, replacePaused = false) {
+  if (!saved && !replacePaused && (sharedCoopRound(gameMode) || hasCheckpoint(sharedCoopStorage + '.' + gameMode))) {
+    window.arcadeUi.confirmRoundReplacement(() => startSharedCoop(gameMode, skills, saved, true));
+    return;
+  }
   const rules = rulesFor(saved ? normalizeConfig(saved.config, gameMode) : cfg);
   const backdropImage = makeMatchBackdrop(rules);
   const host=panel(gameMode===0?'Last Pixel Standing · CO-OP':'Escape Your Shadow · CO-OP');

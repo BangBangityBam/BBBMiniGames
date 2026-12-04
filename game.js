@@ -747,7 +747,7 @@ document.addEventListener('keydown', (e) => {
     else if (!e.repeat) move(e.key === 'ArrowLeft' ? -1 : 1);
   }
 });
-const VERSION = '2.3.75';
+const VERSION = '2.3.76';
 
 // Web Audio and sound effects
 const musicNodes = new Set();
@@ -9205,12 +9205,6 @@ function clearRun22(practice = false) {
 const start22 = start;
 start = function (m) {
   const practice = variant === 'training';
-  if (
-    !restoring22 &&
-    readRun22(practice) &&
-    !confirm(window.arcadeUi.translate('Pausierte Runde ersetzen?'))
-  )
-    return;
   if (!restoring22) clearRun22(practice);
   recordFlash22 = false;
   start22(m);
@@ -9376,16 +9370,20 @@ show = function (p) {
     e.innerHTML = trackSelect22();
     let top = document.querySelector('#topActions');
     top.append(document.querySelector('#credit'), document.querySelector('#mute16'), e);
-    if (readRun22())
-      screen
-        .querySelector('nav')
-        .insertAdjacentHTML(
-          'afterbegin',
-          `<button class="resume-action" onclick="resume22()">${window.arcadeUi.translate('Fortsetzen')}</button>`
-        );
-    if (readRun22(true))
-      addModeContinue(screen.querySelector('nav'), 'Training', () => resume22(true));
-    addLocalContinueButtons(screen.querySelector('nav'));
+    const nav = screen.querySelector('nav');
+    if (readRun22(true)) addModeContinue(nav, 'Training', () => resume22(true));
+    addLocalContinueButtons(nav);
+    if (readRun22()) {
+      nav.insertAdjacentHTML(
+        'afterbegin',
+        `<button class="resume-action" onclick="resume22()">${window.arcadeUi.translate('Fortsetzen')}</button>`
+      );
+    }
+    if (nav.querySelector('.resume-action')) {
+      const play = nav.querySelector('.play-action');
+      play.textContent = window.arcadeUi.translate('Neue Runde');
+      nav.prepend(play);
+    }
   }
   if (p === 'choose') {
     let buttons = screen.querySelectorAll('nav button');
@@ -10898,14 +10896,14 @@ function localBoard39(skin) {
 }
 
 // Local co-op and versus match lifecycle
-function localStart39(type, opts, saved = null) {
+function localStart39(type, opts, saved = null, replacePaused = false) {
   refreshLocalAvatars39();
   let k = opts?.kind || document.querySelector('#localKind39').value,
     m = opts?.mode ?? +document.querySelector('#localDifficulty39').value,
     skins = opts?.skins || [0, 1].map((i) => document.querySelector('#localSkin' + i).value);
   if (
     k === 'rotation' &&
-    !opts &&
+    !opts && !replacePaused &&
     !confirm(
       L(
         'Warnung: Zufällige Drehungen können Schwindel verursachen.',
@@ -10914,11 +10912,10 @@ function localStart39(type, opts, saved = null) {
     )
   )
     return;
-  if (
-    !saved && rawLocalRound(type) &&
-    !confirm(window.arcadeUi.translate('Pausierte Runde ersetzen?'))
-  )
+  if (!saved && !replacePaused && rawLocalRound(type)) {
+    window.arcadeUi.confirmRoundReplacement(() => localStart39(type, opts, saved, true));
     return;
+  }
   const selectedSkills = [0,1].map(i => document.querySelector('#localSkill'+i)?.value || 'none');
   if (localMatch39) cancelAnimationFrame(localMatch39.frame);
   show('modes');
@@ -11348,7 +11345,11 @@ function updatePixelSkill() {
   });
 }
 const skillStart52 = start;
-start = function(m) {
+start = function(m, replacePaused = false) {
+  if (!restoring22 && !replacePaused && readRun22(variant === 'training')) {
+    window.arcadeUi.confirmRoundReplacement(() => start(m, true));
+    return;
+  }
   const previous = pixelSkill;
   pixelSkill = { readyAt: 0, armed: false, freezeUntil: 0, protectedRow: null };
   const oldCanvas = ctx?.canvas;
@@ -11475,21 +11476,12 @@ show = function(p) {
 
 // Central character entry: reuse the existing editor, with a direct return to the arcade.
 const centralShow55 = show;
-const characterPlay = document.querySelector('.character-play');
 show = function(p) {
   if (arcadeCharacterPage && p === 'menu') {
     location.href = './index.html';
     return;
   }
   centralShow55(p);
-  if (characterPlay) {
-    characterPlay.hidden = p !== 'characters';
-    if (p === 'characters') {
-      const label = window.arcadeUi.translate('Spielen');
-      characterPlay.textContent = label;
-      characterPlay.setAttribute('aria-label', label + ' · Pixel Rush');
-    }
-  }
   if (p === 'characters') {
     try {
       const avatar = skinImage(oldSkin(), cfg.color);
@@ -11508,10 +11500,7 @@ if (arcadeCharacterPage) {
   document.title = 'Mini Arcade · ' + window.arcadeUi.translate('Charaktere');
   show('characters');
 }
-else if (page === 'menu') {
-  const play = new URLSearchParams(location.search).get('play') === '1';
-  show(play ? 'modes' : 'menu');
-}
+else if (page === 'menu') show('menu');
 
 // Keep the second player's selection linked to the editable catalogue.
 function secondAvatarSelection55() {

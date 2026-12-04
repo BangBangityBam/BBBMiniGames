@@ -140,3 +140,19 @@ html[data-theme='light'][data-design='gaming'] {
 .arcade-theme-editor label:has(input[type='file']) {
   display: grid;
 }
+#replaceRoundDialog > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+#replaceRoundDialog button {
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+#replaceRoundDialog button:last-child {
+  border-color: var(--accent);
+}
