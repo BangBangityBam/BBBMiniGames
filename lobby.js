@@ -4,6 +4,7 @@
   if (!panel) return;
   const create = panel.querySelector('[data-create]');
   const createFriend = panel.querySelector('[data-create-friend]');
+  const resumeFriend = panel.querySelector('[data-resume-friend]');
   const searchPublic = panel.querySelector('[data-search-public]');
   const publicLobbies = panel.querySelector('[data-public-lobbies]');
   const fillFriend = panel.querySelector('[data-fill-friend]');
@@ -49,7 +50,9 @@
   gameSelect.addEventListener('change', showSettings);
   showSettings();
   function showLobby() {
-    if (!panel.open) panel.showModal();
+    if (panel.open) return;
+    resumeFriend.hidden = !savedFriendLobby;
+    panel.showModal();
   }
   launcher.addEventListener('click', showLobby);
   let authorityStop, authorityClient, friendLobby, rtc, enrollment, resumeTransport, generation=0, match, frame;
@@ -130,6 +133,7 @@
     finishRulesEdit();
     editRules.hidden = rulesStatus.hidden = fillFriend.hidden = fillStatus.hidden = true;
     createFriend.disabled = createInvite.disabled = false;
+    resumeFriend.hidden = true;
     searchPublic.disabled = false;
     publicLobbies.hidden = true;
     publicLobbies.replaceChildren();
@@ -214,6 +218,7 @@
 
   const trustedOrigins = window.AuthorityConfig?.trustedOrigins || Object.freeze([]);
   const authority = window.AuthorityClient;
+  let savedFriendLobby = authority?.restoreFriendLobby({trustedOrigins});
   const customRules = {
     arena: {
       size: {label: 'Arenagrösse'},
@@ -395,8 +400,13 @@
   }
 
   function endAuthoritySession(message) {
+    if (friendLobby && friendLobby === savedFriendLobby) {
+      friendLobby.forgetForResume();
+      savedFriendLobby = null;
+    }
     close();
     join.hidden = peerSettings.hidden = false;
+    resumeFriend.hidden = !savedFriendLobby;
     status.textContent = message;
   }
 
@@ -613,15 +623,41 @@
     const current = generation;
     try {
       const {member, lobby} = await authority.createFriendLobby({base: trustedOrigins[0], settings}, {trustedOrigins});
-      if (current === generation) watchFriendLobby(member, current, lobby);
+      if (current !== generation) return;
+      member.rememberForResume();
+      savedFriendLobby = member;
+      watchFriendLobby(member, current, lobby);
     } catch (error) {
       if (current !== generation) return;
       join.hidden = peerSettings.hidden = false;
+      resumeFriend.hidden = !savedFriendLobby;
       status.textContent = error.status === 400 ? 'Spielregeln oder Fähigkeit sind ungültig' : 'Freundeslobby konnte nicht erstellt werden';
       createFriend.focus();
     }
   }
   createFriend.addEventListener('click', enterLobby);
+  resumeFriend.addEventListener('click', async () => {
+    const member = savedFriendLobby;
+    if (!member) return;
+    close();
+    join.hidden = peerSettings.hidden = true;
+    status.textContent = 'Freundeslobby wird wieder geöffnet …';
+    const current = generation;
+    try {
+      const lobby = await member.snapshot();
+      if (current === generation) watchFriendLobby(member, current, lobby);
+    } catch (error) {
+      if (current !== generation) return;
+      if (error.status === 401) {
+        member.forgetForResume();
+        savedFriendLobby = null;
+      }
+      join.hidden = peerSettings.hidden = false;
+      resumeFriend.hidden = !savedFriendLobby;
+      status.textContent = error.status === 401 ? 'Freundeslobby nicht mehr verfügbar.' : 'Verbindung fehlgeschlagen. Bitte erneut versuchen.';
+      (savedFriendLobby ? resumeFriend : createFriend).focus();
+    }
+  });
 
   let publicJoinKey, lastPublicLobby;
   try {
@@ -680,6 +716,7 @@
       if (current !== generation) return;
       if (error.status === 409 && lastPublicLobby === id) lastPublicLobby = undefined;
       join.hidden = peerSettings.hidden = false;
+      resumeFriend.hidden = !savedFriendLobby;
       status.textContent = error.status === 409 ? 'Diese Lobby ist nicht mehr verfügbar.' : 'Beitritt fehlgeschlagen.';
       searchPublic.focus();
     }
@@ -793,6 +830,8 @@
     authority.redeemWithRetry(invite, {trustedOrigins}).then(client => {
       if (current !== generation) return;
       if (invite.lobbyId) {
+        client.rememberForResume();
+        savedFriendLobby = client;
         watchFriendLobby(client, current);
         return;
       }
@@ -801,6 +840,7 @@
       if (current !== generation) return;
       join.hidden = false;
       peerSettings.hidden = false;
+      resumeFriend.hidden = !savedFriendLobby;
       status.textContent = 'Einladung konnte nicht eingelöst werden';
       join.open = true;
       inviteField.focus();

@@ -100,6 +100,13 @@ async function enterLobby({base,settings},{trustedOrigins,fetcher=globalThis.fet
 }
 const createFriendLobby=(settings,options)=>enterLobby(settings,options);
 const findPublicLobby=(settings,options)=>enterLobby(settings,options,true);
+const friendLobbyStorageKey='miniArcade.friendLobby';
+function restoreFriendLobby(options){
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(friendLobbyStorageKey));
+  return saved?createLobbyMember(saved,options):null;
+ }catch{return null;}
+}
 async function listPublicLobbies({base},{trustedOrigins,fetcher=globalThis.fetch,timeout=5000}={}){
  if(!trustedOrigins?.length)throw Error('Authority trust policy required');
  base=endpoint(base,trustedOrigins);
@@ -120,6 +127,16 @@ function createLobbyMember({base,lobbyId,token},{trustedOrigins,fetcher=globalTh
  const path=lobbyPath(lobbyId);
  if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))throw Error('Invalid credential');
  return Object.freeze({
+  rememberForResume(){
+   try{sessionStorage.setItem(friendLobbyStorageKey,JSON.stringify({base,lobbyId,token}));}
+   catch{}
+  },
+  forgetForResume(){
+   try{
+    const saved=JSON.parse(sessionStorage.getItem(friendLobbyStorageKey));
+    if(saved?.token===token)sessionStorage.removeItem(friendLobbyStorageKey);
+   }catch{}
+  },
   snapshot:()=>requestLobby(base,path,token,{fetcher,timeout,method:'GET'}),
   async setReady(ready,settingsRevision){
    const {lobby}=await requestLobby(base,path+'/ready',token,{fetcher,timeout,method:'POST',body:{ready,settingsRevision}});
@@ -198,6 +215,6 @@ function consumeInvitation({location,history},{trustedOrigins}={}){
  lobbyPath(lobbyId);
  return Object.freeze({base,lobbyId,ticket});
 }
-const api={create,createForLobby,createFriendLobby,findPublicLobby,listPublicLobbies,joinPublicLobby,createLobbyMember,redeemForLobby,redemptionKey,redeemWithRetry,consumeInvitation};
+const api={create,createForLobby,createFriendLobby,restoreFriendLobby,findPublicLobby,listPublicLobbies,joinPublicLobby,createLobbyMember,redeemForLobby,redemptionKey,redeemWithRetry,consumeInvitation};
 if(typeof module!=='undefined')module.exports=api;else globalThis.AuthorityClient=api;
 })();
