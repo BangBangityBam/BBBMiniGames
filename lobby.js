@@ -794,6 +794,7 @@
     authorityClient = client;
     status.textContent = 'Server-Verbindung wird aufgebaut …';
     authorityStop = client.watch({
+      activeInterval: 160,
       onSnapshot(s) {
         if (current !== generation) return;
         movement.hidden = false;

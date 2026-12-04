@@ -30,8 +30,9 @@ function create({base='',token,matchId,fetcher=globalThis.fetch,timeout=5000,tru
  }
  function current(){if(!id)throw Error('Not attached');return id;}
  const api={attach(){return serialize(async()=>{const g=++generation;id=null;const result=await request('/attach');if(g!==generation)throw Error('Superseded attachment');if(!/^[a-f0-9]{64}$/.test(result.id))throw Error('Invalid connection ID');id=result.id;seq=0;return result.snapshot;});},async snapshot(){const g=generation;const result=await request('/snapshot',current());if(g!==generation)throw Error('Superseded connection');return result;},async input(p){const g=generation;const result=await request('/input',current(),{...p,seq:++seq});if(g!==generation)throw Error('Superseded connection');return result.accepted===true;},disconnect(){stopWatch?.();return serialize(async()=>{const old=current();++generation;id=null;await request('/disconnect',old);});}};
- api.watch=({onSnapshot,onError=()=>{},onUnavailable=()=>{},interval=250,retry=1000}={})=>{
+ api.watch=({onSnapshot,onError=()=>{},onUnavailable=()=>{},interval=250,activeInterval,retry=1000}={})=>{
   if(typeof onSnapshot!=='function'||!Number.isFinite(interval)||interval<50||!Number.isFinite(retry)||retry<50)throw Error('Invalid watch options');
+  if(activeInterval!==undefined&&(!Number.isFinite(activeInterval)||activeInterval<50||activeInterval>interval))throw Error('Invalid active interval');
   if(watching)throw Error('Already watching');watching=true;
   let stopped=false,timer;
   const stop=()=>{
@@ -40,10 +41,14 @@ function create({base='',token,matchId,fetcher=globalThis.fetch,timeout=5000,tru
   };
   async function poll(){
    let delay=interval;
+   const started=performance.now();
    const attaching=!id,g=generation;
    try{
     const snapshot=attaching?await api.attach():await api.snapshot();
     if(!stopped)onSnapshot(snapshot);
+    if(activeInterval!==undefined&&!snapshot.waitingForPlayers&&!snapshot.ended){
+     delay=Math.max(50,activeInterval-(performance.now()-started));
+    }
    }catch(error){
     if(stopped)return;
     // A rejected connection ID can be renewed, but a rejected membership credential cannot.
