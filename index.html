@@ -7,7 +7,7 @@
     <link rel="icon" href="icon-192.png" />
     <meta name="theme-color" content="#10131c" />
     <title>Mini Arcade</title>
-    <link rel="stylesheet" href="./arcade-appearance.css?v=2.3.49" integrity="sha256-5OLRmJhhHCxs2SudvoG8h11fYLgRcVbLtWZ2wy5bX7I=" />
+    <link rel="stylesheet" href="./arcade-appearance.css?v=2.3.50" integrity="sha256-5OLRmJhhHCxs2SudvoG8h11fYLgRcVbLtWZ2wy5bX7I=" />
     <style>
       * {
         box-sizing: border-box;
@@ -1267,6 +1267,15 @@
       #onlineLobby :is(.lobby-fields, .lobby-actions) {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
+      #onlineLobby [data-public-lobbies] {
+        grid-template-columns: 1fr;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      #onlineLobby [data-public-lobbies] button {
+        width: 100%;
+      }
       #onlineLobby [data-status]:empty,
       #onlineLobby [data-peer-settings]:not([data-editing-rules]) > .lobby-rule-actions,
       #onlineLobby .lobby-fields:has(> label > [data-custom-toggle]:not(:checked)) > .lobby-rule-fields {
@@ -1528,6 +1537,7 @@
                 <button type="button" data-create-friend>Freundeslobby erstellen</button>
                 <button type="button" data-search-public>Öffentliche Lobby suchen</button>
               </div>
+              <ul class="lobby-actions" data-public-lobbies data-setup-only aria-label="Öffentliche Lobbys" hidden></ul>
               <details class="lobby-disclosure" data-peer-options data-setup-only>
                 <summary>Spieleroptionen und Direktverbindung</summary>
                 <div class="lobby-fields" data-settings="pixel">
@@ -1710,14 +1720,14 @@
     </main>
     <script
       defer
-      src="./arcade-preferences.js?v=2.3.49"
+      src="./arcade-preferences.js?v=2.3.50"
       integrity="sha256-dkfgJcH9ZkNZKAs4K67GDH745DztRVWyHJV2/Ta/+Ho="
     ></script>
-    <script defer src="./arcade-appearance.js?v=2.3.49" integrity="sha256-2GTdMEx4nLBEYenuvUEZ6uaGnQfuNs+wANENQtVNo2g="></script>
+    <script defer src="./arcade-appearance.js?v=2.3.50" integrity="sha256-2GTdMEx4nLBEYenuvUEZ6uaGnQfuNs+wANENQtVNo2g="></script>
     <script
       defer
-      src="./arcade.js?v=2.3.49"
-      integrity="sha256-j9FpTutr5bnwPtQ3/fJQPhZ/0uL3otgZRQiyMaEsoEg="
+      src="./arcade.js?v=2.3.50"
+      integrity="sha256-3uDxH7BD51eu1CfLZnL5sNRFROMhbfJirpzLd5ncrfE="
       onerror="
         const status = document.getElementById('arcadeNotice');
         const message =
@@ -1737,7 +1747,7 @@
     <script defer src="./shadow-view.js" integrity="sha256-rgQCXfWigIap5qiFyJrB8QFQ9WffXypty1bA+BUGH4c="></script>
     <script defer src="./arena-view.js" integrity="sha256-rxKBwX48BnO6aPj/oUs7Ng899QGmxKtuG4sf2/MWQiU="></script>
     <script defer src="./authority-config.js" integrity="sha256-ovgW4NyTbJBKCkUyXnQR1Zd6r0UjPVw8eHlOzp15qOA="></script>
-    <script defer src="./authority-client.js" integrity="sha256-zdXykR8hvtLeOsJXUeGFMH+I+93QF0JK6RG4ABPEdi4="></script>
-    <script defer src="./lobby.js" integrity="sha256-4yx9Go3Q4rlsnjqiJ5VAfdIKy0dHp/CphRC794f0lDE="></script>
+    <script defer src="./authority-client.js" integrity="sha256-RhOcReTumRN/Jv/TysLCq35W3E3Z4kpoajYQNHTS+78="></script>
+    <script defer src="./lobby.js" integrity="sha256-VF+1gx8tKZ34MTeITA5eD1uYFuNHtzQf3xYXhI8j7hE="></script>
   </body>
 </html>

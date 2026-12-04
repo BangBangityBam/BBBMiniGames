@@ -5,6 +5,7 @@
   const create = panel.querySelector('[data-create]');
   const createFriend = panel.querySelector('[data-create-friend]');
   const searchPublic = panel.querySelector('[data-search-public]');
+  const publicLobbies = panel.querySelector('[data-public-lobbies]');
   const fillFriend = panel.querySelector('[data-fill-friend]');
   const fillStatus = panel.querySelector('[data-fill-status]');
   const createInvite = panel.querySelector('[data-create-invite]');
@@ -129,6 +130,9 @@
     finishRulesEdit();
     editRules.hidden = rulesStatus.hidden = fillFriend.hidden = fillStatus.hidden = true;
     createFriend.disabled = createInvite.disabled = false;
+    searchPublic.disabled = false;
+    publicLobbies.hidden = true;
+    publicLobbies.replaceChildren();
     lobbyRules.hidden = createInvite.hidden = copyInvite.hidden = inviteStatus.hidden = link.hidden = true;
     lobbySlots.hidden = readyToggle.hidden = readyStatus.hidden = startFriend.hidden = startStatus.hidden = true;
     startFriend.disabled = true;
@@ -595,7 +599,7 @@
     }
   });
 
-  async function enterLobby(publicSearch) {
+  async function enterLobby() {
     const game = gameSelect.value;
     const rules = selectedRules();
     if (!validRuleFields(game, rules.rules)) return;
@@ -605,21 +609,82 @@
     const settings = {game, ...rules, preferences};
     close();
     join.hidden = peerSettings.hidden = true;
-    status.textContent = publicSearch ? 'Passende Lobby wird gesucht …' : 'Freundeslobby wird erstellt …';
+    status.textContent = 'Freundeslobby wird erstellt …';
     const current = generation;
     try {
-      const enter = publicSearch ? authority.findPublicLobby : authority.createFriendLobby;
-      const {member, lobby} = await enter({base: trustedOrigins[0], settings}, {trustedOrigins});
+      const {member, lobby} = await authority.createFriendLobby({base: trustedOrigins[0], settings}, {trustedOrigins});
       if (current === generation) watchFriendLobby(member, current, lobby);
     } catch (error) {
       if (current !== generation) return;
       join.hidden = peerSettings.hidden = false;
-      status.textContent = error.status === 400 ? 'Spielregeln oder Fähigkeit sind ungültig' : publicSearch ? 'Öffentliche Suche fehlgeschlagen' : 'Freundeslobby konnte nicht erstellt werden';
-      (publicSearch ? searchPublic : createFriend).focus();
+      status.textContent = error.status === 400 ? 'Spielregeln oder Fähigkeit sind ungültig' : 'Freundeslobby konnte nicht erstellt werden';
+      createFriend.focus();
     }
   }
-  createFriend.addEventListener('click', () => enterLobby(false));
-  searchPublic.addEventListener('click', () => enterLobby(true));
+  createFriend.addEventListener('click', enterLobby);
+
+  let publicJoinKey, lastPublicLobby;
+  try {
+    publicJoinKey = sessionStorage.getItem('miniArcade.publicJoinKey') ?? undefined;
+  } catch {}
+  const gameNames = {pixel: 'Pixel Rush', arena: 'Arena', shadow: 'Shadow', trust: 'Trust'};
+  function addPublicLobbyButton(label, id) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.addEventListener('click', () => joinListedLobby(id));
+    item.append(button);
+    publicLobbies.append(item);
+  }
+  async function loadPublicLobbies() {
+    if (searchPublic.disabled) return;
+    const current = generation;
+    searchPublic.disabled = true;
+    publicLobbies.hidden = true;
+    publicLobbies.replaceChildren();
+    status.textContent = 'Öffentliche Lobbys werden geladen …';
+    try {
+      const lobbies = await authority.listPublicLobbies({base: trustedOrigins[0]}, {trustedOrigins});
+      if (current !== generation) return;
+      if (lastPublicLobby) addPublicLobbyButton('Zur letzten Lobby zurück', lastPublicLobby);
+      for (const lobby of lobbies) {
+        if (lobby.id === lastPublicLobby) continue;
+        const mode = lobby.mode === 'coop' ? 'Co-op' : 'Versus';
+        addPublicLobbyButton(`${gameNames[lobby.game]} · ${mode} · ${lobby.variant} · Stufe ${lobby.difficulty + 1} · ${lobby.playerCount}/${lobby.maxPlayers}`, lobby.id);
+      }
+      publicLobbies.hidden = !publicLobbies.children.length;
+      status.textContent = publicLobbies.hidden ? 'Zurzeit sind keine öffentlichen Lobbys offen.' : 'Wähle eine Lobby zum Beitreten.';
+    } catch {
+      if (current === generation) status.textContent = 'Öffentliche Lobbys konnten nicht geladen werden.';
+    } finally {
+      if (current === generation) searchPublic.disabled = false;
+    }
+  }
+  async function joinListedLobby(id) {
+    close();
+    join.hidden = peerSettings.hidden = true;
+    status.textContent = 'Trete der Lobby bei …';
+    const current = generation;
+    try {
+      publicJoinKey ??= authority.redemptionKey();
+      try {
+        sessionStorage.setItem('miniArcade.publicJoinKey', publicJoinKey);
+      } catch {}
+      const {member, lobby} = await authority.joinPublicLobby(
+        {base: trustedOrigins[0], lobbyId: id, retryKey: publicJoinKey}, {trustedOrigins});
+      if (current !== generation) return;
+      lastPublicLobby = id;
+      watchFriendLobby(member, current, lobby);
+    } catch (error) {
+      if (current !== generation) return;
+      if (error.status === 409 && lastPublicLobby === id) lastPublicLobby = undefined;
+      join.hidden = peerSettings.hidden = false;
+      status.textContent = error.status === 409 ? 'Diese Lobby ist nicht mehr verfügbar.' : 'Beitritt fehlgeschlagen.';
+      searchPublic.focus();
+    }
+  }
+  searchPublic.addEventListener('click', loadPublicLobbies);
 
   fillFriend.addEventListener('click', async () => {
     if (!friendLobby || fillFriend.hidden || lobbyWritePending) return;

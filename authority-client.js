@@ -100,6 +100,20 @@ async function enterLobby({base,settings},{trustedOrigins,fetcher=globalThis.fet
 }
 const createFriendLobby=(settings,options)=>enterLobby(settings,options);
 const findPublicLobby=(settings,options)=>enterLobby(settings,options,true);
+async function listPublicLobbies({base},{trustedOrigins,fetcher=globalThis.fetch,timeout=5000}={}){
+ if(!trustedOrigins?.length)throw Error('Authority trust policy required');
+ base=endpoint(base,trustedOrigins);
+ const {lobbies}=await requestLobby(base,'/public-lobbies',undefined,{fetcher,timeout,method:'GET'});
+ return lobbies;
+}
+async function joinPublicLobby({base,lobbyId,retryKey},{trustedOrigins,fetcher=globalThis.fetch,timeout=5000}={}){
+ if(!trustedOrigins?.length)throw Error('Authority trust policy required');
+ base=endpoint(base,trustedOrigins);
+ const path='/public-'+lobbyPath(lobbyId).slice(1)+'/join';
+ const options={fetcher,timeout,method:'POST',retryKey};
+ const {token,lobby}=await retryRequest(()=>requestLobby(base,path,undefined,options),3,500);
+ return {lobby,member:createLobbyMember({base,lobbyId,token},{trustedOrigins,fetcher,timeout})};
+}
 function createLobbyMember({base,lobbyId,token},{trustedOrigins,fetcher=globalThis.fetch,timeout=5000}={}){
  if(!Array.isArray(trustedOrigins)||!trustedOrigins.length)throw Error('Authority trust policy required');
  base=endpoint(base,trustedOrigins);
@@ -184,6 +198,6 @@ function consumeInvitation({location,history},{trustedOrigins}={}){
  lobbyPath(lobbyId);
  return Object.freeze({base,lobbyId,ticket});
 }
-const api={create,createForLobby,createFriendLobby,findPublicLobby,createLobbyMember,redeemForLobby,redemptionKey,redeemWithRetry,consumeInvitation};
+const api={create,createForLobby,createFriendLobby,findPublicLobby,listPublicLobbies,joinPublicLobby,createLobbyMember,redeemForLobby,redemptionKey,redeemWithRetry,consumeInvitation};
 if(typeof module!=='undefined')module.exports=api;else globalThis.AuthorityClient=api;
 })();
