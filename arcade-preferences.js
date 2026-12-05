@@ -3023,6 +3023,59 @@
       throw error;
     }
   }
+  // Shared portable backup primitives; each game retains its existing data format and validators.
+  function backupChecksum(text) {
+    let a = 2166136261, b = 0x9e3779b9;
+    for (let i = 0; i < text.length; i++) {
+      const code = text.charCodeAt(i);
+      a = Math.imul(a ^ code, 16777619);
+      b = Math.imul(b ^ code, 2246822519);
+      b ^= b >>> 13;
+    }
+    return (a >>> 0).toString(16) + ':' + (b >>> 0).toString(16);
+  }
+  function downloadBackup(data, filename) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    let link;
+    try {
+      link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+    } finally {
+      link?.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+  }
+  async function readBackup(file, maxBytes, sizeError = 'Size') {
+    if (!file || file.size > maxBytes) throw Error(sizeError);
+    return JSON.parse(await file.text());
+  }
+  function collectBackupEntries(localKey, sessionKey = localKey, sortLocal = false) {
+    const names = Object.keys(localStorage).filter(localKey);
+    if (sortLocal) names.sort();
+    const entries = new Map(names.map(key => [key, localStorage.getItem(key)]));
+    for (const key of Object.keys(sessionStorage).filter(sessionKey)) {
+      if (!entries.has(key)) entries.set(key, sessionStorage.getItem(key));
+    }
+    return entries;
+  }
+  function withRestoreLock(action) {
+    return navigator.locks ? navigator.locks.request('miniArcade.restore', action) : action();
+  }
+  function clearSessionEntries(keys, predicate, ignoreErrors = false) {
+    for (const key of keys) {
+      if (!predicate(key)) continue;
+      try { sessionStorage.removeItem(key); }
+      catch (error) { if (!ignoreErrors) throw error; }
+    }
+  }
+  window.arcadeBackup = Object.freeze({
+    checksum: backupChecksum, download: downloadBackup, read: readBackup,
+    collect: collectBackupEntries, withRestoreLock, clearSessionEntries, restoreEntries
+  });
+
   function recoverRestore() {
     const raw = localStorage.getItem(restoreJournal);
     if (raw === null) return false;

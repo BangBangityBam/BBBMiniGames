@@ -90,15 +90,7 @@ let stateWarning = '',
 const sessionSettings = new Map();
 const sessionRecords = new Map();
 function checksum(text) {
-  let a = 2166136261,
-    b = 0x9e3779b9;
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    a = Math.imul(a ^ code, 16777619);
-    b = Math.imul(b ^ code, 2246822519);
-    b ^= b >>> 13;
-  }
-  return (a >>> 0).toString(16) + ':' + (b >>> 0).toString(16);
+  return window.arcadeBackup.checksum(text);
 }
 function normalizeConfig(input, id = mode) {
   const result = defaults();
@@ -323,21 +315,13 @@ function storedSoloResults() {
   } catch { return []; }
 }
 function downloadData(data, filename) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return window.arcadeBackup.download(data, filename);
 }
 async function importData(file) {
   if (!file) return;
   const id = mode;
   try {
-    if (file.size > maximumBackupSize) throw Error('Size');
-    const envelope = JSON.parse(await file.text());
+    const envelope = await window.arcadeBackup.read(file, maximumBackupSize);
     if (id !== mode || $('panel').hidden) return;
     let data;
     const legacy = envelope.version === undefined;
@@ -371,7 +355,7 @@ async function importData(file) {
     const entries = new Map(soloResultKeys(id).map(name => [name, null]));
     entries.set(stateKey(), JSON.stringify(sealState(id, data.cfg, data.records)));
     const restore = () => replaceStorageEntries(entries);
-    const saved = navigator.locks ? await navigator.locks.request('miniArcade.restore', restore) : restore();
+    const saved = await window.arcadeBackup.withRestoreLock(restore);
     if (mode !== id) return;
     if (saved) {
       cfg = data.cfg;
@@ -397,7 +381,7 @@ async function importData(file) {
 const arcadeBackupKey = name => /^(?:miniArcade(?:47\.|\.)|pixelRush(?:$|Run22$|TrainingRound$|LocalRound\.|\.))/.test(name);
 const sessionRoundKey = name => /^(miniArcade47\.[0-2]\.round|pixelRushTrainingRound|pixelRushLocalRound\.(coop|versus))$/.test(name);
 function replaceStorageEntries(entries) {
-  window.arcadeUi.restoreEntries(entries, before => {
+  window.arcadeBackup.restoreEntries(entries, before => {
     downloadData(backupEnvelope(before), 'mini-arcade-recovery.json');
   });
   return true;
@@ -407,12 +391,7 @@ function backupEnvelope(entries) {
   return { format: 'mini-arcade-complete', version: 2, payload, checksum: checksum(payload) };
 }
 function collectBackup() {
-  const entries = new Map(Object.keys(localStorage).filter(arcadeBackupKey).sort()
-    .map(name => [name, localStorage.getItem(name)]));
-  for (const name of Object.keys(sessionStorage).filter(sessionRoundKey)) {
-    if (!entries.has(name)) entries.set(name, sessionStorage.getItem(name));
-  }
-  return entries;
+  return window.arcadeBackup.collect(arcadeBackupKey, sessionRoundKey, true);
 }
 function exportArcadeBackup() {
   try { downloadData(backupEnvelope(collectBackup()), 'mini-arcade-complete.json'); }
@@ -482,8 +461,7 @@ function decodePixelSeal(seal) {
 async function importArcadeBackup(file) {
   if (!file) return;
   try {
-    if (file.size > 32000000) throw Error('Size');
-    const data = JSON.parse(await file.text());
+    const data = await window.arcadeBackup.read(file, 32000000);
     if (data.format !== 'mini-arcade-complete' || ![1, 2].includes(data.version) ||
         typeof data.payload !== 'string' || checksum(data.payload) !== data.checksum) throw Error('Integrity');
     const entries = JSON.parse(data.payload);
@@ -503,11 +481,10 @@ async function importArcadeBackup(file) {
       for (const [key, value] of entries) updates.set(key, value);
       replaceStorageEntries(updates);
       if (data.version === 2) {
-        for (const name of Object.keys(sessionStorage).filter(sessionRoundKey)) sessionStorage.removeItem(name);
+        window.arcadeBackup.clearSessionEntries(Object.keys(sessionStorage), sessionRoundKey);
       }
     };
-    if (navigator.locks) await navigator.locks.request('miniArcade.restore', restore);
-    else restore();
+    await window.arcadeBackup.withRestoreLock(restore);
     location.reload();
   } catch { alert(tr('Sicherung konnte nicht importiert werden.')); }
 }

@@ -126,14 +126,7 @@ const guardKeys36 = [
   'recordHistory28'
 ];
 function checksum36(s) {
-  let a = 2166136261,
-    b = 0x9e3779b9;
-  for (let i = 0; i < s.length; i++) {
-    a = Math.imul(a ^ s.charCodeAt(i), 16777619);
-    b = Math.imul(b ^ s.charCodeAt(i), 2246822519);
-    b ^= b >>> 13;
-  }
-  return (a >>> 0).toString(16) + ':' + (b >>> 0).toString(16);
+  return window.arcadeBackup.checksum(s);
 }
 
 // Checksums for local progress and saved rounds
@@ -2953,14 +2946,7 @@ function toggleFavorite() {
 
 // Data export, validation and restore
 function downloadBackup39(data, name = 'pixelrush-backup.json') {
-  const a = document.createElement('a');
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return window.arcadeBackup.download(data, name);
 }
 function storedPair39() {
   return {
@@ -3111,21 +3097,17 @@ async function applyRestore39(raw, clearQuarantine) {
       updates.set('pixelRush.ack37', null);
       updates.set('pixelRush.ackData39', null);
     }
-    window.arcadeUi.restoreEntries(updates, () => downloadBackup39({
+    window.arcadeBackup.restoreEntries(updates, () => downloadBackup39({
       format: 'pixelrush-recovery', version: 1, raw: before
     }, 'pixelrush-before-restore.json'));
-    for (const [key] of updates) if (pixelPortableKey(key)) {
-      try { sessionStorage.removeItem(key); } catch {}
-    }
+    window.arcadeBackup.clearSessionEntries(updates.keys(), pixelPortableKey, true);
   };
-  if (navigator.locks) await navigator.locks.request('miniArcade.restore', restore);
-  else restore();
+  await window.arcadeBackup.withRestoreLock(restore);
   location.reload();
 }
 async function restore(file) {
   try {
-    if (!file || file.size > 32000000) throw Error('Invalid backup');
-    const b = JSON.parse(await file.text());
+    const b = await window.arcadeBackup.read(file, 32000000, 'Invalid backup');
     let raw;
     if (b.format === 'pixelrush-recovery' && b.version === 1) {
       if (!b.raw || typeof b.raw.pixelRush !== 'string') throw Error('Invalid recovery');
@@ -11182,11 +11164,7 @@ function pixelPortableKey(key) {
     /^miniArcade\.avatar\.1(?:\.selection)?$/.test(key) || key.startsWith(pixelMatchPrefix);
 }
 function pixelPortableEntries() {
-  const entries = new Map(Object.keys(localStorage).filter(pixelPortableKey).map(key => [key, localStorage.getItem(key)]));
-  for (const key of Object.keys(sessionStorage).filter(pixelPortableKey)) {
-    if (!entries.has(key)) entries.set(key, sessionStorage.getItem(key));
-  }
-  return entries;
+  return window.arcadeBackup.collect(pixelPortableKey);
 }
 function validatePortablePixel(key, value) {
   if (value === null) return;
