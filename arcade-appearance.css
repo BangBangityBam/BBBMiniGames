@@ -156,3 +156,29 @@ html[data-theme='light'][data-design='gaming'] {
 #replaceRoundDialog button:last-child {
   border-color: var(--accent);
 }
+
+/* Shared app appearance settings, independent of each game's screen layout. */
+.arcade-app-appearance h2 {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.arcade-app-appearance .arcade-appearance-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.arcade-app-appearance .arcade-appearance-row label {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+}
+.arcade-app-appearance .arcade-appearance-row button {
+  min-width: 44px;
+  margin: 4px 0;
+}
+.arcade-app-appearance > button {
+  display: block;
+  width: 100%;
+  margin-inline: 0;
+}

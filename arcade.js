@@ -2295,8 +2295,7 @@ function applyArcadeLanguage() {
   };
   for (const [id, label] of Object.entries(labels)) $(id).textContent = tr(label);
   $('menuGear').setAttribute('aria-label', tr('Einstellungen'));
-  $('arcadeAppearance').textContent = $('appearanceTitle').textContent = window.arcadeAppearance.title();
-  $('appearanceClose').setAttribute('aria-label', tr('Zurück'));
+  $('arcadeAppearance').textContent = window.arcadeAppearance.title();
   $('menuOptionsClose').setAttribute('aria-label', tr('Schliessen'));
   for (const status of [updateStatus, storageStatus, $('arcadeNotice')]) {
     if (status.dataset.message) status.textContent = tr(status.dataset.message);
@@ -2328,13 +2327,7 @@ $('menuGear').onclick = () => {
 menuOptions.addEventListener('close', () => {
   $('menuGear').setAttribute('aria-expanded', 'false');
 });
-$('arcadeAppearance').onclick = (event) => {
-  const dialog = $('appearanceOptions');
-  if (dialog.open) return;
-  $('appearanceControls').replaceChildren(...window.arcadeAppearance.controls());
-  dialog.showModal();
-  window.arcadeUi.ignoreRepeatedOpeningClick(dialog, event);
-};
+$('arcadeAppearance').onclick = window.arcadeAppearance.openSettings;
 $('arcadeLanguage').onclick = (event) => window.arcadeUi.chooseLanguage(false, event);
 $('arcadeContentNotice').onclick = () => window.arcadeUi.showContent();
 window.addEventListener('arcadelanguagechange', applyArcadeLanguage);

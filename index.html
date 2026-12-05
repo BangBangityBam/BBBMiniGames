@@ -7,7 +7,7 @@
     <link rel="icon" href="icon-192.png" />
     <meta name="theme-color" content="#10131c" />
     <title>Mini Arcade</title>
-    <link rel="stylesheet" href="./arcade-appearance.css?v=2.3.79" integrity="sha256-pRDzRdLGZTPwC8dkatukt18oAmw0gS3YifGRK9+xfNc=" />
+    <link rel="stylesheet" href="./arcade-appearance.css?v=2.3.79" integrity="sha256-7OXHmA/sBSvxsLPEBQkV0HDFKZaA9FOc8DKDQMHbQPw=" />
     <style>
       * {
         box-sizing: border-box;
@@ -774,12 +774,12 @@
       }
 
       /* App settings and status messages */
-      :is(#menuOptions, #appearanceOptions) {
+      #menuOptions {
         max-height: min(35rem, calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
         padding: 0;
         overflow: hidden;
       }
-      :is(#menuOptions, #appearanceOptions)[open] {
+      #menuOptions[open] {
         display: flex;
         flex-direction: column;
       }
@@ -791,30 +791,17 @@
         padding: 8px 12px;
         border-bottom: 1px solid var(--edge, #38465f);
       }
-      :is(#menuOptions, #appearanceOptions) h2 {
+      #menuOptions h2 {
         margin: 0;
         font-size: 1.125rem;
       }
-      :is(#menuOptions, #appearanceOptions) .menu-options-header button {
+      #menuOptions .menu-options-header button {
         width: 44px;
         min-height: 44px;
         margin: 0;
         padding: 0;
         justify-content: center;
         font-size: 1.375rem;
-      }
-      #appearanceControls label {
-        display: grid;
-        gap: 4px;
-      }
-      #appearanceControls select {
-        min-height: 44px;
-        width: 100%;
-        font: inherit;
-        background: var(--bg);
-        color: var(--fg);
-        border: 1px solid var(--edge);
-        border-radius: var(--radius);
       }
       .menu-options-header form {
         flex: none;
@@ -827,7 +814,7 @@
         overscroll-behavior: contain;
         padding: 10px 12px;
       }
-      :is(#menuOptions, #appearanceOptions) .menu-options-body button {
+      #menuOptions .menu-options-body button {
         width: 100%;
         min-height: 44px;
         margin: 0;
@@ -898,7 +885,7 @@
         margin-inline: 0;
         width: 100%;
       }
-      :is(#menu, #sub, #panel, #menuOptions, #appearanceOptions) button:focus-visible,
+      :is(#menu, #sub, #panel, #menuOptions) button:focus-visible,
       .settings-group summary:focus-visible {
         outline: 2px solid var(--accent, #70e6bd);
         outline-offset: 2px;
@@ -1803,21 +1790,12 @@
               <button id="arcadePersist" type="button" aria-describedby="storageStatus">Offline-Speicher schützen</button>
               <p id="storageStatus" class="menu-status" role="status"></p>
             </div>
-            <button id="arcadeAppearance" type="button" aria-haspopup="dialog" aria-controls="appearanceOptions">Darstellung &amp; Design</button>
+            <button id="arcadeAppearance" type="button" aria-haspopup="dialog">Darstellung &amp; Design</button>
             <button id="arcadeLanguage" type="button">Sprache</button>
             <button id="arcadeContentNotice" type="button">Eigene Inhalte</button>
           </div>
         </dialog>
       </section>
-      <dialog id="appearanceOptions" class="arcadePreferenceDialog" aria-labelledby="appearanceTitle">
-        <header class="menu-options-header">
-          <h2 id="appearanceTitle">Darstellung &amp; Design</h2>
-          <form method="dialog">
-            <button id="appearanceClose" aria-label="Zurück" autofocus>←</button>
-          </form>
-        </header>
-        <div id="appearanceControls" class="menu-options-body"></div>
-      </dialog>
       <section id="game" hidden>
         <div id="sub" hidden>
           <h2 id="gameName" tabindex="-1"></h2>
@@ -1869,11 +1847,11 @@
       src="./arcade-preferences.js?v=2.3.79"
       integrity="sha256-+3hz9F1x96SKVgmgVGt51ZRUu9YppUtUQc8f9WUFjWc="
     ></script>
-    <script defer src="./arcade-appearance.js?v=2.3.79" integrity="sha256-2GTdMEx4nLBEYenuvUEZ6uaGnQfuNs+wANENQtVNo2g="></script>
+    <script defer src="./arcade-appearance.js?v=2.3.79" integrity="sha256-/8+eKFjHTseuyAyk60NsP2fausxLcUGAfaOmwsvyKm0="></script>
     <script
       defer
       src="./arcade.js?v=2.3.79"
-      integrity="sha256-9HqwAgjm0UoEg4pJeubDLPM0S8f3xjGhcCvehjS3dK0="
+      integrity="sha256-az+KB6K66NWfnBIvBiEEXDGwTn5K4AzN6ZexHcs7PcU="
       onerror="
         const status = document.getElementById('arcadeNotice');
         const message =

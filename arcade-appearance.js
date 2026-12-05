@@ -484,6 +484,57 @@
       editor
     ];
   }
+  // One app-wide appearance dialog, shared by the arcade and Pixel Rush.
+  function openSettings(openingEvent) {
+    if (document.getElementById('appearanceOptions')) return;
+    const dialog = document.createElement('dialog');
+    dialog.id = 'appearanceOptions';
+    dialog.className = 'arcade-theme-editor arcade-app-appearance';
+    dialog.setAttribute('aria-labelledby', 'appearanceTitle');
+    const title = document.createElement('h2');
+    title.id = 'appearanceTitle';
+    title.textContent = appearanceLabels[language()][0];
+    dialog.append(title);
+    const defaults = { theme: 'device', appDesign: 'retro' };
+    for (const control of controls()) {
+      const key = control.dataset.appearance;
+      if (!Object.hasOwn(defaults, key)) {
+        dialog.append(control);
+        continue;
+      }
+      const row = document.createElement('div');
+      row.className = 'arcade-appearance-row';
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.textContent = '↻';
+      reset.title = translate('Einstellung zurücksetzen', 'Reset setting');
+      reset.setAttribute('aria-label', reset.title + ': ' + control.textContent);
+      reset.onclick = () => update({ [key]: defaults[key] });
+      row.append(control, reset);
+      dialog.append(row);
+    }
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = translate('Schliessen', 'Close');
+    close.onclick = () => dialog.close();
+    close.autofocus = true;
+    dialog.append(close);
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    document.body.append(dialog);
+    dialog.showModal();
+    window.arcadeUi.ignoreRepeatedOpeningClick(dialog, openingEvent);
+  }
+
+  function settingsButton() {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.appearance = 'settings';
+    button.textContent = appearanceLabels[language()][0];
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.onclick = openSettings;
+    return button;
+  }
+
   function openThemeEditor(openingEvent) {
     const { customThemes26: list, activeTheme26: active } = read();
     const dialog = document.createElement('dialog');
@@ -642,6 +693,8 @@
   window.arcadeAppearance = Object.freeze({
     apply,
     controls,
+    openSettings,
+    settingsButton,
     read,
     update,
     title: () => appearanceLabels[language()][0],

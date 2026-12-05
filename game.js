@@ -3409,7 +3409,7 @@ const show21 = show;
 show = function (p) {
   show21(p);
   nav21(p);
-  if (p === 'settings') screen.append(...window.arcadeAppearance.controls());
+  if (p === 'settings') screen.append(window.arcadeAppearance.settingsButton());
 };
 const instructions21 = instructions;
 instructions = function (m) {
@@ -9615,11 +9615,6 @@ function afterDeath24() {
 const comfortShow24 = show;
 show = function (p) {
   comfortShow24(p);
-  if (p === 'choose')
-    screen.insertAdjacentHTML(
-      'beforeend',
-      `<label>${L('Schnellneustart', 'Quick restart')} <input type=checkbox ${cfg.quickRestart24 === true ? 'checked' : ''} onchange="cfg.quickRestart24=this.checked;save()"></label>`
-    );
   if (p === 'settings') {
     screen.insertAdjacentHTML(
       'beforeend',
