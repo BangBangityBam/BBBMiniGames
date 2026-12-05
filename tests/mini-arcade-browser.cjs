@@ -60,7 +60,7 @@ async function checkbox(page) {
   return group.locator('input[type=checkbox]').first();
 }
 (async () => {
-  browser = await chromium.launch({headless:true,args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost']});
+  browser = await chromium.launch({headless:true,args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
   try {
     for (const mode of [0,1,2]) {
       await scenario('Arcade ' + mode + ': settings, ranks, stats, start and keyboard', async page => {
