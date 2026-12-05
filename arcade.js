@@ -1514,7 +1514,11 @@ function refreshSharedAvatars() {
     next.forEach((src, i) => { if (src !== sharedAvatarSources[i]) sharedAvatarCache.delete(i); });
     sharedAvatarSources = next;
     const fallback = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="white"/></svg>');
-    next.forEach((src, i) => { const img = $('menuAvatar' + i); if (img) img.src = src || fallback; });
+    next.forEach((src, i) => {
+      const img = $('menuAvatar' + i);
+      const source = src || fallback;
+      if (img && img.getAttribute('src') !== source) img.src = source;
+    });
   } catch {}
 }
 refreshSharedAvatars();
@@ -1523,13 +1527,15 @@ window.addEventListener('pageshow', refreshSharedAvatars);
 window.addEventListener('focus', refreshSharedAvatars);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshSharedAvatars(); });
 function character(g, x, y, cfg, r = 7, playerIndex = 0, useAvatar = true) {
-  let avatar = sharedAvatarCache.get(playerIndex);
-  if (!avatar) {
-    avatar = new Image(); sharedAvatarCache.set(playerIndex, avatar);
-    const src = sharedAvatarSources[playerIndex];
-    if (src) avatar.src = src;
+  let avatar;
+  if (useAvatar && sharedAvatarSources[playerIndex]) {
+    avatar = sharedAvatarCache.get(playerIndex);
+    if (!avatar) {
+      avatar = new Image(); sharedAvatarCache.set(playerIndex, avatar);
+      avatar.src = sharedAvatarSources[playerIndex];
+    }
   }
-  if (useAvatar && avatar.complete && avatar.naturalWidth) {
+  if (avatar?.complete && avatar.naturalWidth) {
     const scale = 2*r/Math.max(avatar.naturalWidth,avatar.naturalHeight);
     const w=avatar.naturalWidth*scale,h=avatar.naturalHeight*scale;
     g.save();g.imageSmoothingEnabled=false;g.drawImage(avatar,x-w/2,y-h/2,w,h);g.restore();return;

@@ -21,19 +21,19 @@ const DIGESTS = {
   "./rtc-online.js": "dac96fc67453125fb25024032cd1bded6ec90430b573b0c204b1522facf2cec4",
   "./lobby.js": "ef66e37ee9e4acad3c298b75d54828807a2e1c2eccabd19be2b7ed83e6980d5c",
 
-  "./index.html": "694eb3396e5794b358a806ce2ff16aa416864767913df84cc271ea51f70862c7",
-  "./pixel-rush.html": "aef110553d9099d83251bf7bc5eb9e5317d795e1996c52b948d96fce0504e85c",
-  "./characters.html": "03f54aab03dbe8e298c7e76a6de8763e3d0803f99a1875a6ce04c535b593087d",
+  "./index.html": "9b48f1b306f5fc40c33474df8ddbb66ab00775454d1694a4aca8c53e3a5bedcf",
+  "./pixel-rush.html": "d02f2a420b4a09a4a792d89867cbfa678e654a6e5745e2f4639e3d1c7c874d2b",
+  "./characters.html": "c1671f772d37e7ef593f6b420028357f73cdd5f4cbf70f24156a6f052a1ac972",
   "./repair.html": "ca18aed493055979031e944e1179b25ba85f98b35f65742d245066759ec4d6fb",
   "./pixel-rush-menu.webp": "08f942bb4e15c5cc3030fc0eda5978484d832a747298586ddc271da984aebec1",
   "./manifest.json": "273040fbbe9d504e98cf75e7b57c49d14a72e26f763617ae62402cb1538d1c2f",
   "./icon-192.png": "e9a5d552266a64db0c75beddcbb83b1344394170ef84cd5257e9d7349493e4d4",
   "./icon-512.png": "80dbdba41e4aa91bee83986037ccebf83367533def6bdd0e34db63c6bb043957",
   "./pixel-rush.css?v=2.3.79": "61cf419280ea68bf1fc72bc28cecc278d15875765dfff9293b8f72ea8440681d",
-  "./arcade.js?v=2.3.79": "4d819f7636db5d5675db6fd84a1a583e01aaa7a1259202a22a984967854c9c95",
+  "./arcade.js?v=2.3.79": "5940fe3abd0d1dd7a1fb8f7effaf801d18ca715015881165e35ef9fba1d956f6",
   "./arcade-preferences.js?v=2.3.79": "c41a85507d4607bcb48c7a117640e68476e8b4f3769d0a21413c827c74fa37d4",
-  "./startup37.js?v=2.3.79": "42cdc514fb94ed3ad598d5367fd15e015662d1f5ba0e310102404fd260173712",
-  "./game.js?v=2.3.79": "b9ec8e1b97443df827a14cb3a32befa4f18a4b34dcc6aeea934f99c785acdd6a"
+  "./startup37.js?v=2.3.79": "640a229ca2bacfb0308fdb39acac73406a0897d1eccb3de14cc1cc2416007a52",
+  "./game.js?v=2.3.79": "583114d3dedc45631d779ac2aa919660912bccc6e8bbf1e1633281e6bd9dbde7"
 };
 const urlFor = (path) => new URL(path, scope).href;
 const assets = new Map(Object.entries(DIGESTS).map(([path, digest]) => [urlFor(path), digest]));
@@ -57,9 +57,16 @@ async function verifiedResponse(url, expected) {
 async function fetchRelease() {
   const requestedVersion = new URL(self.location.href).searchParams.get('v');
   if (requestedVersion !== VERSION) throw Error('Release mismatch');
-  const responses = await Promise.all(
-    [...assets].map(async ([url, expected]) => [url, await verifiedResponse(url, expected)])
-  );
+  // Bound concurrent response cloning and digest buffers. Keep the complete
+  // verification barrier before writing any entries to the release cache.
+  const entries = [...assets];
+  const responses = [];
+  const concurrency = 4;
+  for (let offset = 0; offset < entries.length; offset += concurrency) {
+    const batch = await Promise.all(entries.slice(offset, offset + concurrency)
+      .map(async ([url, expected]) => [url, await verifiedResponse(url, expected)]));
+    responses.push(...batch);
+  }
   const alreadyCached = await caches.has(CACHE);
   const cache = await caches.open(CACHE);
   try {

@@ -1723,18 +1723,19 @@ function updateAvatar(p) {
   avatar.onclick = null;
   if (p === 'menu') previewType = null;
 }
-let presetGridCache = new Map();
+// Preset artwork does not depend on the solid character color. Cache it once per
+// design object; custom and missing designs still use their existing render path.
+const presetGridCache = new WeakMap();
+function presetGridImage(i) {
+  const design = presets[i];
+  if (!design || design.hiRes35) return skinImage(design, previewColor);
+  if (!presetGridCache.has(design)) presetGridCache.set(design, skinImage(design, previewColor));
+  return presetGridCache.get(design);
+}
 function presetGridUI() {
   let labels = presetLabels15();
-  let image = (i) => {
-    let k = i + ':' + previewColor;
-    if (!presetGridCache.has(k)) {
-      if (presetGridCache.size >= 116) presetGridCache.clear();
-      presetGridCache.set(k, skinImage(presets[i], previewColor));
-    }
-    return presetGridCache.get(k);
-  };
-  return `<details class="preset-picker"><summary><img alt="" src="${image(previewIndex)}"><span>${esc(labels[previewIndex] || '—')}</span></summary><div class="preset-grid">${labels.map((name, i) => `<button type="button" aria-pressed="${i === previewIndex}" onclick="chooseCharacterPreset(${i})"><img alt="" src="${image(i)}"><span>${esc(name)}${allowedPreset(i) ? '' : ' 🔒'}</span></button>`).join('')}</div></details>`;
+  let image = presetGridImage;
+  return `<details class="preset-picker"><summary><img alt="" src="${image(previewIndex)}"><span>${esc(labels[previewIndex] || '—')}</span></summary><div class="preset-grid">${labels.map((name, i) => `<button type="button" aria-pressed="${i === previewIndex}" onclick="chooseCharacterPreset(${i})"><img alt="" loading="lazy" decoding="async" src="${image(i)}"><span>${esc(name)}${allowedPreset(i) ? '' : ' 🔒'}</span></button>`).join('')}</div></details>`;
 }
 function chooseCharacterPreset(index) {
   previewIndex = index;
