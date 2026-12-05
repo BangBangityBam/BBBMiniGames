@@ -7,7 +7,7 @@
     <link rel="icon" href="icon-192.png" />
     <meta name="theme-color" content="#10131c" />
     <title>Mini Arcade</title>
-    <link rel="stylesheet" href="./arcade-appearance.css?v=2.3.78" integrity="sha256-pRDzRdLGZTPwC8dkatukt18oAmw0gS3YifGRK9+xfNc=" />
+    <link rel="stylesheet" href="./arcade-appearance.css?v=2.3.79" integrity="sha256-pRDzRdLGZTPwC8dkatukt18oAmw0gS3YifGRK9+xfNc=" />
     <style>
       * {
         box-sizing: border-box;
@@ -1216,7 +1216,7 @@
 
       #menu .network-menu-actions {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1fr);
         gap: 8px;
       }
       #menu .network-menu-actions > button {
@@ -1602,7 +1602,6 @@
         <p id="arcadeNotice" role="status"></p>
         <div class="network-menu-actions">
           <button id="openOnlineLobby" type="button" aria-haspopup="dialog" aria-controls="onlineLobby">Online spielen</button>
-          <button id="openPeerLobby" type="button" aria-haspopup="dialog" aria-controls="onlineLobby">Peer-to-Peer</button>
         </div>
         <dialog id="onlineLobby" data-network="server" aria-labelledby="onlineLobbyTitle">
           <header class="menu-options-header">
@@ -1613,7 +1612,7 @@
             <p data-status role="status"></p>
             <button type="button" data-resume-friend hidden>Zur Freundeslobby zurück</button>
             <section data-peer-settings>
-              <p data-network-note data-p2p-only>Direkt mit einem Freund spielen. Teile dafür deinen Einladungslink.</p>
+              <p data-network-note data-p2p-only>Online direkt mit einem Freund auf einem anderen Gerät spielen. Eine Internetverbindung ist erforderlich.</p>
               <label data-setup-only>Spiel <select data-game><option value="pixel">Pixel Rush</option><option value="arena">Last Pixel Standing</option><option value="shadow">Escape Your Shadow</option><option value="trust">Trust Your Eyes</option></select></label>
               <div class="lobby-fields" data-settings="pixel">
                 <label>Spielmodus <select data-mode aria-label="Spielmodus"><option value="coop">CO-OP</option><option value="versus">VERSUS</option><option value="coop:reverse">COOP – Umkehrmodus</option><option value="coop:time30">COOP – 30 s</option><option value="coop:time60">COOP – 60 s</option><option value="coop:time120">COOP – 120 s</option><option value="versus:reverse">VERSUS – Umkehrmodus</option><option value="versus:time30">VERSUS – 30 s</option><option value="versus:time60">VERSUS – 60 s</option><option value="versus:time120">VERSUS – 120 s</option><option value="coop:rotation">COOP – Random Rotation</option><option value="versus:rotation">VERSUS – Random Rotation</option></select></label>
@@ -1770,6 +1769,7 @@
             <div class="lobby-dock-actions lobby-setup-actions">
               <button type="button" data-create-friend>Lobby erstellen</button>
               <button type="button" data-search-public>Öffentliche Lobbys</button>
+              <button id="openPeerLobby" type="button" style="grid-column: 1 / -1">Direktverbindung (online)</button>
             </div>
             <div class="lobby-dock-actions lobby-search-actions">
               <button type="button" data-back-public>Zurück</button>
@@ -1866,14 +1866,14 @@
     </main>
     <script
       defer
-      src="./arcade-preferences.js?v=2.3.78"
+      src="./arcade-preferences.js?v=2.3.79"
       integrity="sha256-+3hz9F1x96SKVgmgVGt51ZRUu9YppUtUQc8f9WUFjWc="
     ></script>
-    <script defer src="./arcade-appearance.js?v=2.3.78" integrity="sha256-2GTdMEx4nLBEYenuvUEZ6uaGnQfuNs+wANENQtVNo2g="></script>
+    <script defer src="./arcade-appearance.js?v=2.3.79" integrity="sha256-2GTdMEx4nLBEYenuvUEZ6uaGnQfuNs+wANENQtVNo2g="></script>
     <script
       defer
-      src="./arcade.js?v=2.3.78"
-      integrity="sha256-Ec3pQfEYCmPUjghty2CLNNdPeMy1yEKarKyih0gSSpU="
+      src="./arcade.js?v=2.3.79"
+      integrity="sha256-9HqwAgjm0UoEg4pJeubDLPM0S8f3xjGhcCvehjS3dK0="
       onerror="
         const status = document.getElementById('arcadeNotice');
         const message =
@@ -1894,6 +1894,6 @@
     <script defer src="./arena-view.js" integrity="sha256-8Jv2nMnDN4KzyIVgDWtpZCzM7DO6aDOt16a3PtSVwBo="></script>
     <script defer src="./authority-config.js" integrity="sha256-ovgW4NyTbJBKCkUyXnQR1Zd6r0UjPVw8eHlOzp15qOA="></script>
     <script defer src="./authority-client.js" integrity="sha256-f5xx05cm8S3x7ZgV5EbWtztwJyrBCxWX6ADwy8W10fM="></script>
-    <script defer src="./lobby.js" integrity="sha256-Z/FVlKIt3tMDeQlOkm4Yw4JPtMUQvk0Gq5xxJ9/jzw8="></script>
+    <script defer src="./lobby.js" integrity="sha256-72bjfunkrK08KYt11UgogHouHC7Mq9Gb4rftg+aYDVw="></script>
   </body>
 </html>

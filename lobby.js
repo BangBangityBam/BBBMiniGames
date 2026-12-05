@@ -11,7 +11,7 @@
   const publicLobbies = panel.querySelector('[data-public-lobbies]');
   const lobbyTitle = panel.querySelector('#onlineLobbyTitle');
   const setupTitle = lobbyTitle.textContent;
-  const peerTitle = 'Peer-to-Peer-Lobby';
+  const peerTitle = 'Online-Direktverbindung';
   const lobbyBody = panel.querySelector('.lobby-body');
   const fillFriend = panel.querySelector('[data-fill-friend]');
   const fillStatus = panel.querySelector('[data-fill-status]');
