@@ -1087,7 +1087,7 @@ function syncMenuMusic() {
   }
   if (menuMusicTimer !== null) return;
   try {
-    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    audio ||= window.arcadePlatform.createAudioContext();
     const play = () => {
       if (!menuMusicAllowed() || audio.state !== 'running' || menuMusicTimer !== null) return;
       let step = 0;
@@ -1126,8 +1126,8 @@ document.addEventListener('visibilitychange', syncMenuMusic);
 document.addEventListener('pointerdown', syncMenuMusic, { capture: true });
 function beep(freq = 440) {
   try {
-    audio ||= new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume().catch(() => {});
+    audio ||= window.arcadePlatform.createAudioContext();
+    window.arcadePlatform.resumeAudio(audio);
     let o = audio.createOscillator(),
       g = audio.createGain();
     o.frequency.value = freq;
@@ -1312,7 +1312,7 @@ function end(msg, win = false) {
   clearSuspendedRound();
   stop();
   if (run.sound) beep(win ? 660 : 150);
-  if (run.vibration) navigator.vibrate?.(100);
+  window.arcadePlatform.vibrate(100, run.vibration);
   let a = panel('Game Over');
   a.append(document.createTextNode(tr(msg) + ' · ' + t.toFixed(1) + ' s'));
   let best = document.createElement('p');
@@ -1443,9 +1443,9 @@ $('control').onclick = () => {
   save();
 };
 addEventListener('keydown', (e) => {
-  if (running && e.code === 'KeyE' && !e.repeat && !['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName)) { useSoloSkill(); }
-  let k = keymap[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-  if (running && k && !['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName)) {
+  if (running && e.code === 'KeyE' && !e.repeat && !window.arcadePlatform.isEditingKey(e)) { useSoloSkill(); }
+  let k = keymap[window.arcadePlatform.normalizeKey(e)];
+  if (running && k && !window.arcadePlatform.isEditingKey(e)) {
     e.preventDefault();
     held.set(e.code || e.key, k);
   }
@@ -2706,7 +2706,7 @@ function startTrustVersus(skills, coop = false, saved = null, replacePaused = fa
   $('back').onclick = leave;
   button(footer, 'Spielmenü', leave);
   function key(e, down) {
-    if (!root.isConnected || host.hidden || ['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)) return;
+    if (!root.isConnected || host.hidden || window.arcadePlatform.isEditingKey(e)) return;
     for (let i = 0; i < 2; i++) {
       const index = keySets[i].indexOf(e.code);
       if (index < 0) continue;
@@ -2965,7 +2965,7 @@ function startSharedCoop(gameMode, skills, saved = null, replacePaused = false) 
   $('back').onclick = leave;
   button(footer, 'Spielmenü', leave);
   function key(e, down) {
-    if (!root.isConnected || host.hidden || ['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)) return;
+    if (!root.isConnected || host.hidden || window.arcadePlatform.isEditingKey(e)) return;
     for (let i = 0; i < 2; i++) {
       const index = codes[i].indexOf(e.code);
       if (index < 0) continue;

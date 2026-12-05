@@ -3131,6 +3131,31 @@
     }
   }
 
+  // Shared platform primitives; game-specific audio envelopes and controls remain local.
+  function createAudioContext() {
+    return new (window.AudioContext || window.webkitAudioContext)();
+  }
+  function resumeAudio(context) {
+    context.resume().catch(() => {});
+  }
+  function vibrate(duration, enabled = true, scale = 100) {
+    if (!enabled || scale === 0) return false;
+    try {
+      return navigator.vibrate?.(Math.round(duration * scale / 100)) === true;
+    } catch {
+      return false;
+    }
+  }
+  function isEditingKey(event) {
+    return ['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target?.tagName);
+  }
+  function normalizeKey(event) {
+    return event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  }
+  window.arcadePlatform = Object.freeze({
+    createAudioContext, resumeAudio, vibrate, isEditingKey, normalizeKey
+  });
+
   window.arcadeUi = Object.freeze({
     translate,
     skillChoice,

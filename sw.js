@@ -21,19 +21,19 @@ const DIGESTS = {
   "./rtc-online.js": "dac96fc67453125fb25024032cd1bded6ec90430b573b0c204b1522facf2cec4",
   "./lobby.js": "ef66e37ee9e4acad3c298b75d54828807a2e1c2eccabd19be2b7ed83e6980d5c",
 
-  "./index.html": "58dab416614d16ba9f77d7b7998fb768ea2b6e3ae795680b3a4da0ab82fe11b1",
-  "./pixel-rush.html": "dfa1eef0c4f0c15ebe7bdbf9c80b4c17d020f5b6b170d5fb45eaa25ca69c398f",
-  "./characters.html": "8fa854a4cd6524a184662d9db866409ec49067f93e58d7c29800a2d1440d0c45",
+  "./index.html": "dd561d2938d659d3f942f7387caa390a1bf08b999d56ff349fedeb2212e9aecd",
+  "./pixel-rush.html": "c5e89c25088f22df62e77edd55432474f8b40c6b7f3e4d1476bb122fb54f8629",
+  "./characters.html": "0767cdab1c6fee25f4a31222346ee3b1ba2b3f2860212c52695b57caac8e504d",
   "./repair.html": "ca18aed493055979031e944e1179b25ba85f98b35f65742d245066759ec4d6fb",
   "./pixel-rush-menu.webp": "08f942bb4e15c5cc3030fc0eda5978484d832a747298586ddc271da984aebec1",
   "./manifest.json": "273040fbbe9d504e98cf75e7b57c49d14a72e26f763617ae62402cb1538d1c2f",
   "./icon-192.png": "e9a5d552266a64db0c75beddcbb83b1344394170ef84cd5257e9d7349493e4d4",
   "./icon-512.png": "80dbdba41e4aa91bee83986037ccebf83367533def6bdd0e34db63c6bb043957",
   "./pixel-rush.css?v=2.3.79": "61cf419280ea68bf1fc72bc28cecc278d15875765dfff9293b8f72ea8440681d",
-  "./arcade.js?v=2.3.79": "cf5d14e49c39d24fbbfadabb5dcb39c8937ef122f43d4cc253d113ca15553b7b",
-  "./arcade-preferences.js?v=2.3.79": "fb7873f45d71f7a48a5609a0546b79d59454bbd629a54b5441cf1ff565058d67",
-  "./startup37.js?v=2.3.79": "223760ffb1844a8d8fcf4a32f457cfefa233f37340fe80f168e3307965f6ee3c",
-  "./game.js?v=2.3.79": "1c6bcadbbe5403e2b9e2b15d76487c5a100c3a7a0ec3a99cff10251e1265e59a"
+  "./arcade.js?v=2.3.79": "7b1981272cefa60340295773581c9270b52f38ddc2ca4e9ffab564ee4fd3ab30",
+  "./arcade-preferences.js?v=2.3.79": "baf46ba0bbdfc87551ff95bd8ae0870f49d1944cb510c2eeef248ffbbbed4da3",
+  "./startup37.js?v=2.3.79": "d9ac4519b910823339228d4f3322c09d7b835d142c639d21b763b94fc57d28c7",
+  "./game.js?v=2.3.79": "fea14e3cae5abf1a1695e1c98ce0b4e9acf8a6fab553e47a9a6acce8bc475024"
 };
 const urlFor = (path) => new URL(path, scope).href;
 const assets = new Map(Object.entries(DIGESTS).map(([path, digest]) => [urlFor(path), digest]));

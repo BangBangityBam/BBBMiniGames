@@ -752,8 +752,8 @@ const VERSION = '2.3.79';
 const musicNodes = new Set();
 function unlock() {
   try {
-    audio ||= new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === 'suspended') audio.resume().catch(() => {});
+    audio ||= window.arcadePlatform.createAudioContext();
+    if (audio.state === 'suspended') window.arcadePlatform.resumeAudio(audio);
     return audio;
   } catch {
     return null;
@@ -2780,12 +2780,7 @@ function L(de, en) {
   return legacy || (common !== de ? common : en);
 }
 function vibrate(ms) {
-  if (!cfg.vibration || cfg.vibrationScale29 === 0) return false;
-  try {
-    return navigator.vibrate?.(Math.round((ms * (cfg.vibrationScale29 ?? 100)) / 100)) === true;
-  } catch (e) {
-    return false;
-  }
+  return window.arcadePlatform.vibrate(ms, cfg.vibration, cfg.vibrationScale29 ?? 100);
 }
 function testVibration28() {
   const ok = vibrate(250);
