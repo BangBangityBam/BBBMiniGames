@@ -360,7 +360,6 @@ function show(p) {
       '<nav>' +
       btn(0, "show('choose')") +
       btn(1, "show('best')") +
-      `<button onclick="show('characters')">${characterLabel()}</button>` +
       btn(2, "show('settings')") +
       '</nav><footer><small>v' +
       VERSION +
@@ -747,7 +746,7 @@ document.addEventListener('keydown', (e) => {
     else if (!e.repeat) move(e.key === 'ArrowLeft' ? -1 : 1);
   }
 });
-const VERSION = '2.3.77';
+const VERSION = '2.3.78';
 
 // Web Audio and sound effects
 const musicNodes = new Set();
@@ -1737,19 +1736,10 @@ function skinImage(d, color) {
   return c.toDataURL();
 }
 function updateAvatar(p) {
-  let a = document.querySelector('#activeAvatar');
-  a.hidden = p !== 'menu';
-  if (p === 'menu') {
-    previewType = null;
-    a.innerHTML = cfg.randomSkin
-      ? `<svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30" style="display:block"><g stroke="#252525" stroke-width="1" stroke-linejoin="round"><path d="M2 8 15 2 28 8 15 14Z" fill="#fff"/><path d="M2 8 15 14 15 28 2 21Z" fill="#dedede"/><path d="M15 14 28 8 28 21 15 28Z" fill="#a5a5a5"/></g><g fill="#252525"><ellipse cx="15" cy="8" rx="2" ry="1.1"/><ellipse cx="6" cy="13" rx="1.35" ry="1.7" transform="rotate(-25 6 13)"/><ellipse cx="11" cy="22" rx="1.35" ry="1.7" transform="rotate(-25 11 22)"/><ellipse cx="19" cy="16" rx="1.35" ry="1.7" transform="rotate(25 19 16)"/><ellipse cx="21.5" cy="18" rx="1.35" ry="1.7" transform="rotate(25 21.5 18)"/><ellipse cx="24" cy="20" rx="1.35" ry="1.7" transform="rotate(25 24 20)"/></g></svg>`
-      : `<img alt="" src="${skinImage(oldSkin(), cfg.color)}" style="width:30px;height:30px;image-rendering:pixelated">`;
-    a.setAttribute(
-      'aria-label',
-      cfg.randomSkin ? L('Zufallscharakter', 'Random character') : characterLabel()
-    );
-    a.onclick = () => show('characters');
-  }
+  const avatar = document.querySelector('#activeAvatar');
+  avatar.hidden = true;
+  avatar.onclick = null;
+  if (p === 'menu') previewType = null;
 }
 let presetGridCache = new Map();
 function presetGridUI() {
@@ -10844,7 +10834,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 function localSetup39(type) {
   show('modes');
   screen.innerHTML =
-    `<h2>${type === 'coop' ? 'CO-OP' : 'VERSUS'}</h2><label>${L('Spielmodus', 'Game mode')} <select id=localKind39><option value=normal>${L('Klassisch', 'Classic')}</option><option value=rotation>Random Rotation</option><option value=reverse>${L('Umkehrmodus', 'Reverse')}</option>${[30, 60, 120].map((n) => `<option value=time${n}>${L('Zeitmodus', 'Time mode')} ${n}s</option>`).join('')}</select></label><label>${L('Schwierigkeit', 'Difficulty')} <select id=localDifficulty39>${[0, 1, 2, 3, 4].map((i) => `<option value=${i}>${t(i === 4 ? 24 : i === 3 ? 23 : i + 3)}</option>`).join('')}</select></label>${[0, 1].map((i) => `<label>${L('Spieler', 'Player')} ${i + 1} <select id=localSkin${i}><option value=shared>${L('Hauptmenü-Charakter', 'Main menu character')}</option><option value=solid>${L('Farbe', 'Color')}</option>${presets.map((d, j) => (allowedPreset(j) ? `<option value=p${j}>${esc(presetLabels15()[j])}</option>` : '')).join('')}${cfg.designs.map((d, j) => `<option value=c${j}>${esc(d.name || String(j + 1))}</option>`).join('')}</select></label>`).join('')}${[0,1].map(i=>`<label>P${i+1} · ${window.arcadeUi.translate('Skill')} <select id=localSkill${i}><option value=none>${window.arcadeUi.translate('Classic')}</option><option value=shield>${window.arcadeUi.translate('Schild')}</option><option value=freeze>${window.arcadeUi.translate('Freeze')}</option></select></label>`).join('')}<button onclick="localStart39('${type}')">${ex(4)}</button>` +
+    `<h2>${type === 'coop' ? 'CO-OP' : 'VERSUS'}</h2><label>${L('Spielmodus', 'Game mode')} <select id=localKind39><option value=normal>${L('Klassisch', 'Classic')}</option><option value=rotation>Random Rotation</option><option value=reverse>${L('Umkehrmodus', 'Reverse')}</option>${[30, 60, 120].map((n) => `<option value=time${n}>${L('Zeitmodus', 'Time mode')} ${n}s</option>`).join('')}</select></label><label>${L('Schwierigkeit', 'Difficulty')} <select id=localDifficulty39>${[0, 1, 2, 3, 4].map((i) => `<option value=${i}>${t(i === 4 ? 24 : i === 3 ? 23 : i + 3)}</option>`).join('')}</select></label>${[0,1].map(i=>`<label>P${i+1} · ${window.arcadeUi.translate('Skill')} <select id=localSkill${i}><option value=none>${window.arcadeUi.translate('Classic')}</option><option value=shield>${window.arcadeUi.translate('Schild')}</option><option value=freeze>${window.arcadeUi.translate('Freeze')}</option></select></label>`).join('')}<button onclick="localStart39('${type}')">${ex(4)}</button>` +
     btn(6, "show('modes')");
   for (const select of screen.querySelectorAll('[id^="localSkill"]')) {
     window.arcadeUi.describeSkillSelect(select, { freeze: 'pixelFreeze' });
@@ -10900,7 +10890,7 @@ function localStart39(type, opts, saved = null, replacePaused = false) {
   refreshLocalAvatars39();
   let k = opts?.kind || document.querySelector('#localKind39').value,
     m = opts?.mode ?? +document.querySelector('#localDifficulty39').value,
-    skins = opts?.skins || [0, 1].map((i) => document.querySelector('#localSkin' + i).value);
+    skins = saved?.skins || ['shared', 'shared'];
   if (
     k === 'rotation' &&
     !opts && !replacePaused &&
@@ -11370,10 +11360,10 @@ draw = function() { skillDraw52(); updatePixelSkill(); };
 const skillModes52 = extraModes;
 extraModes = function() {
   skillModes52();
-  const b = document.createElement('button'); b.textContent = window.arcadeUi.translate('Skill-Modus');
+  const b = document.createElement('button'); b.textContent = window.arcadeUi.translate('Skill-Auswahl');
   b.onclick = () => {
     const tr = window.arcadeUi.translate;
-    screen.innerHTML = `<h2>${tr('Skill-Modus')}</h2><button onclick="show('modes')">←</button>`;
+    screen.innerHTML = `<h2>${tr('Skill-Auswahl')}</h2><button onclick="show('modes')">←</button>`;
     for (const [id, variant] of [['shield', 'skill-shield'], ['pixelFreeze', 'skill-freeze']]) {
       const choice = document.createElement('button');
       choice.onclick = () => chooseVariant(variant);
@@ -11487,13 +11477,6 @@ show = function(p) {
       const avatar = skinImage(oldSkin(), cfg.color);
       if (localStorage.getItem('miniArcade.avatar.0') !== avatar) localStorage.setItem('miniArcade.avatar.0', avatar);
     } catch {}
-  }
-  if (p === 'menu') {
-    for (const b of screen.querySelectorAll('button')) {
-      if (b.getAttribute('onclick') === "show('characters')") b.onclick = () => { location.href = './characters.html'; };
-    }
-    const avatar = document.querySelector('#activeAvatar');
-    if (avatar) avatar.onclick = () => { location.href = './characters.html'; };
   }
 };
 if (arcadeCharacterPage) {

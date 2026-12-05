@@ -807,13 +807,7 @@ $('settings').onclick = () => {
   ])
     field(audio, l, k, check);
   field(appearance, 'FPS', 'fps', ['30', '60', '90', '120', 'max']);
-  button(appearance, 'Charaktereditor', () => {
-    if (paused) suspendRound();
-    location.href = './characters.html';
-  });
-  button(appearance, 'Theme-Editor', () => editor(true));
-  field(appearance, 'Zentraler Charakter', 'useSharedAvatar', check);
-  button(appearance, 'Lokale Spielfigur', () => editor(false));
+  button(appearance, 'Theme-Editor', () => editor());
   if (mode === 0) {
     field(rules, 'Bots', 'bots', range(1, 15), true);
     field(rules, 'Arena', 'arena', ['8', '12', '16'], true);
@@ -1156,7 +1150,7 @@ function beep(freq = 440) {
   } catch {}
 }
 function chooseSkillRound() {
-  const a = panel('Skill-Modus');
+  const a = panel('Skill-Auswahl');
   for (const skill of soloSkills[mode]) {
     if (skill === 'swapEnemy' && cfg.variant === 'Endless') continue;
     const choice = button(a, skillNames[skill], () => start(skill));
@@ -1570,7 +1564,7 @@ function character(g, x, y, cfg, r = 7, playerIndex = 0, useAvatar = true) {
     const src = sharedAvatarSources[playerIndex];
     if (src) avatar.src = src;
   }
-  if (useAvatar && cfg.useSharedAvatar !== false && avatar.complete && avatar.naturalWidth) {
+  if (useAvatar && avatar.complete && avatar.naturalWidth) {
     const scale = 2*r/Math.max(avatar.naturalWidth,avatar.naturalHeight);
     const w=avatar.naturalWidth*scale,h=avatar.naturalHeight*scale;
     g.save();g.imageSmoothingEnabled=false;g.drawImage(avatar,x-w/2,y-h/2,w,h);g.restore();return;
@@ -1652,8 +1646,8 @@ function backdrop(g, cfg, w, h) {
   }
   g.restore();
 }
-function editor(theme) {
-  let a = panel(theme ? 'Theme-Editor' : 'Charaktereditor'),
+function editor() {
+  let a = panel('Theme-Editor'),
     preview = document.createElement('canvas');
   preview.width = 240;
   preview.height = 120;
@@ -1662,29 +1656,22 @@ function editor(theme) {
   let draw = () => {
     let g = preview.getContext('2d');
     backdrop(g, cfg, 240, 120);
-    character(g, 120, 60, cfg, 30, 0, theme);
+    character(g, 120, 60, cfg, 30, 0, true);
   };
-  if (theme) {
-    field(a, 'Hintergrund', 'theme', color);
-    field(a, 'Akzentfarbe', 'accent', color);
-    field(a, 'Muster', 'pattern', ['plain', 'grid', 'dots', 'diagonal']);
-    for (let [name, bg, ac, pat] of [
-      ['Neon', '#17203a', '#55eedd', 'grid'],
-      ['Wald', '#16382b', '#91cf85', 'dots'],
-      ['Weltraum', '#17152f', '#a78bfa', 'dots'],
-      ['Retro', '#3a2735', '#ffbb77', 'diagonal']
-    ])
-      button(a, name, () => {
-        Object.assign(cfg, { theme: bg, accent: ac, pattern: pat });
-        save();
-        editor(true);
-      });
-  } else {
-    field(a, 'Farbe', 'color', color);
-    field(a, 'Form', 'shape', ['circle', 'square', 'triangle', 'diamond', 'star', 'hexagon']);
-    field(a, 'Gesicht', 'face', ['none', 'smile', 'grin', 'eyes']);
-    field(a, 'Kontur', 'outline', check);
-  }
+  field(a, 'Hintergrund', 'theme', color);
+  field(a, 'Akzentfarbe', 'accent', color);
+  field(a, 'Muster', 'pattern', ['plain', 'grid', 'dots', 'diagonal']);
+  for (let [name, bg, ac, pat] of [
+    ['Neon', '#17203a', '#55eedd', 'grid'],
+    ['Wald', '#16382b', '#91cf85', 'dots'],
+    ['Weltraum', '#17152f', '#a78bfa', 'dots'],
+    ['Retro', '#3a2735', '#ffbb77', 'diagonal']
+  ])
+    button(a, name, () => {
+      Object.assign(cfg, { theme: bg, accent: ac, pattern: pat });
+      save();
+      editor();
+    });
   for (let e of a.querySelectorAll('input,select')) e.addEventListener('change', draw);
   draw();
   button(a, 'Zurück zu Einstellungen', () => $('settings').click());
@@ -2129,7 +2116,7 @@ function paintHazards(collection = hazards, viewer = 0) {
 }
 
 // Shared offline updates and version display
-const releaseVersion = '2.3.77';
+const releaseVersion = '2.3.78';
 const currentWorker = './sw.js?v=' + releaseVersion;
 const updateButton = $('arcadeUpdate');
 const menuOptions = $('menuOptions');
@@ -2315,7 +2302,7 @@ function applyArcadeLanguage() {
     if (status.dataset.message) status.textContent = tr(status.dataset.message);
   }
   updatePlayLabel();
-  $('skillPlay').textContent = tr('Skill-Modus');
+  $('skillPlay').textContent = tr('Skill-Auswahl');
   updateControlButton();
   $('joy').querySelector('span').textContent = tr('Berühren & ziehen');
   const directions = {
@@ -2564,10 +2551,10 @@ function makeMatchBackdrop(settings) {
 }
 
 const trustVersusEntry = document.createElement('button');
-trustVersusEntry.textContent = 'Versus · ' + tr('Skill-Modus');
+trustVersusEntry.textContent = 'Versus · ' + tr('Skill-Auswahl');
 $('skillPlay').after(trustVersusEntry);
 const trustCoopEntry = document.createElement('button');
-trustCoopEntry.textContent = 'CO-OP · ' + tr('Skill-Modus');
+trustCoopEntry.textContent = 'CO-OP';
 trustVersusEntry.after(trustCoopEntry);
 trustCoopEntry.hidden = true;
 const trustEntryObserver = new MutationObserver(() => { trustCoopEntry.hidden = trustVersusEntry.hidden = mode !== 2 || $('sub').hidden; });
@@ -2609,6 +2596,9 @@ function loadTrustRound(coop) {
 }
 trustCoopEntry.onclick = () => {
   const menu = panel('Trust Your Eyes · CO-OP');
+  const heading = document.createElement('h3');
+  heading.textContent = tr('Skill-Auswahl');
+  menu.append(heading);
   explainFixedSkill(menu, 'focus');
   const saved = loadTrustRound(true);
   if (saved) button(menu, 'Fortsetzen', () => startTrustVersus(saved.skills, true, saved));
@@ -2822,19 +2812,22 @@ function startTrustVersus(skills, coop = false, saved = null, replacePaused = fa
 
 // Local shared-board co-op: independent inputs, shared lives and simulation clock.
 const sharedCoopEntry = document.createElement('button');
-sharedCoopEntry.textContent = 'CO-OP · ' + tr('Skill-Modus');
+sharedCoopEntry.textContent = 'CO-OP';
 $('skillPlay').after(sharedCoopEntry);
 function syncSharedCoopEntry(){sharedCoopEntry.hidden = ![0,1].includes(mode) || $('sub').hidden;}
 new MutationObserver(syncSharedCoopEntry).observe($('sub'),{attributes:true,attributeFilter:['hidden']});
 syncSharedCoopEntry();
 window.addEventListener('arcadelanguagechange', () => {
-  trustVersusEntry.textContent = 'Versus · ' + tr('Skill-Modus');
-  trustCoopEntry.textContent = sharedCoopEntry.textContent = 'CO-OP · ' + tr('Skill-Modus');
+  trustVersusEntry.textContent = 'Versus · ' + tr('Skill-Auswahl');
+  trustCoopEntry.textContent = sharedCoopEntry.textContent = 'CO-OP';
 });
 sharedCoopEntry.onclick = () => {
   const gameMode=mode, menu=panel(gameMode===0?'Last Pixel Standing · CO-OP':'Escape Your Shadow · CO-OP');
   const saved = sharedCoopRound(gameMode);
   if(saved) button(menu,'Fortsetzen',()=>startSharedCoop(gameMode,saved.skills,saved));
+  const heading = document.createElement('h3');
+  heading.textContent = tr('Skill-Auswahl');
+  menu.append(heading);
   const skills = gameMode === 0
     ? ['safeZone', 'jump', ...(cfg.variant === 'Endless' ? [] : ['swapEnemy'])]
     : soloSkills[gameMode];

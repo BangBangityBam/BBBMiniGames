@@ -2615,7 +2615,7 @@
     ["Pull", "Pull", "拉拽", "Arrastre", "खींचें", "Puxar", "引き寄せ", "Attraction", "끌어당기기", "Притягивание", "Povuci", "Повлечи"],
     ["Schild", "Shield", "护盾", "Escudo", "ढाल", "Escudo", "シールド", "Bouclier", "보호막", "Щит", "Štit", "Штит"],
     ["Freeze", "Freeze", "冻结", "Congelación", "रोकें", "Congelar", "停止", "Gel", "정지", "Заморозка", "Zamrzni", "Замрзни"],
-    ["Skill-Modus", "Skill mode", "技能模式", "Modo de habilidades", "कौशल मोड", "Modo de habilidades", "スキルモード", "Mode compétences", "스킬 모드", "Режим навыков", "Način s vještinama", "Режим со вештини"],
+    ["Skill-Auswahl", "Skill selection", "技能选择", "Selección de habilidades", "कौशल चयन", "Seleção de habilidades", "スキル選択", "Sélection des compétences", "스킬 선택", "Выбор навыка", "Odabir vještine", "Избор на вештина"],
     ["Skill", "Skill", "技能", "Habilidad", "कौशल", "Habilidade", "スキル", "Compétence", "스킬", "Навык", "Vještina", "Вештина"],
     ["Einzelspieler", "Single player", "单人", "Un jugador", "एक खिलाड़ी", "Um jogador", "一人プレイ", "Solo", "싱글 플레이", "Один игрок", "Jedan igrač", "Еден играч"],
     ["Attrappe", "Decoy", "诱饵", "Señuelo", "छलावा", "Isca", "おとり", "Leurre", "미끼", "Приманка", "Mamac", "Мамка"],

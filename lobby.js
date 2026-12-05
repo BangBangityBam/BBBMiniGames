@@ -11,6 +11,7 @@
   const publicLobbies = panel.querySelector('[data-public-lobbies]');
   const lobbyTitle = panel.querySelector('#onlineLobbyTitle');
   const setupTitle = lobbyTitle.textContent;
+  const peerTitle = 'Peer-to-Peer-Lobby';
   const lobbyBody = panel.querySelector('.lobby-body');
   const fillFriend = panel.querySelector('[data-fill-friend]');
   const fillStatus = panel.querySelector('[data-fill-status]');
@@ -45,6 +46,7 @@
   const link = panel.querySelector('[data-link]');
   const status = panel.querySelector('[data-status]');
   const launcher = document.getElementById('openOnlineLobby');
+  const peerLauncher = document.getElementById('openPeerLobby');
   const join = panel.querySelector('[data-join]');
   const joinForm = join.querySelector('form');
   const inviteField = joinForm.querySelector('input');
@@ -59,12 +61,15 @@
   }
   gameSelect.addEventListener('change', showSettings);
   showSettings();
-  function showLobby() {
-    if (panel.open) return;
-    resumeFriend.hidden = !savedFriendLobby;
-    panel.showModal();
+  function showLobby(network = 'server') {
+    panel.dataset.network = network;
+    lobbyTitle.textContent = network === 'peer' ? peerTitle : setupTitle;
+    resumeFriend.hidden = network === 'peer' || !savedFriendLobby;
+    if (!panel.open) panel.showModal();
+    lobbyBody.scrollTop = 0;
   }
-  launcher.addEventListener('click', showLobby);
+  launcher.addEventListener('click', () => showLobby('server'));
+  peerLauncher.addEventListener('click', () => showLobby('peer'));
   let authorityStop, authorityClient, friendLobby, rtc, enrollment, resumeTransport, generation=0, match, frame;
   let lobbyState, rulesRevision = null, lobbyWritePending = false, lobbyWrite = 0;
   let publicSearchRequest = 0;
@@ -80,21 +85,19 @@
   }
   function stopMatch(){movement.hidden=true;controls(false);clearInterval(frame);frame=null;match?.dispose();match=null;if(start)start.disabled=true;if(view)view.textContent='';}
   function setupMatch(){if(match||!start||!window.ArcadeMatch)return;
-    match=ArcadeMatch.create({host:role==='host',send:raw=>{if(channel)send({type:'match',raw});else rtc.send(raw);},onUnlock:()=>{if(guestColor)guestColor.disabled=false;if(guestPalette)guestPalette.disabled=false;if(guestSkill)guestSkill.disabled=false;if(guestShadow)guestShadow.disabled=false;if(guestTrust)guestTrust.disabled=false;},onStartTimeout:()=>{if(state==='paired'){start.disabled=false;status.textContent='Start fehlgeschlagen – erneut versuchen';}},onLock:()=>{if(guestColor)guestColor.disabled=true;if(guestPalette)guestPalette.disabled=true;if(guestSkill)guestSkill.disabled=true;if(guestShadow)guestShadow.disabled=true;if(guestTrust)guestTrust.disabled=true;},onStart:()=>{let last=performance.now();frame=setInterval(()=>{const now=performance.now();match?.tick((now-last)/1000);last=now;},50);},onSnapshot:s=>{
+    match=ArcadeMatch.create({host:role==='host',send:raw=>{if(channel)send({type:'match',raw});else rtc.send(raw);},onUnlock:()=>{if(guestPalette)guestPalette.disabled=false;if(guestSkill)guestSkill.disabled=false;if(guestShadow)guestShadow.disabled=false;if(guestTrust)guestTrust.disabled=false;},onStartTimeout:()=>{if(state==='paired'){start.disabled=false;status.textContent='Start fehlgeschlagen – erneut versuchen';}},onLock:()=>{if(guestPalette)guestPalette.disabled=true;if(guestSkill)guestSkill.disabled=true;if(guestShadow)guestShadow.disabled=true;if(guestTrust)guestTrust.disabled=true;},onStart:()=>{let last=performance.now();frame=setInterval(()=>{const now=performance.now();match?.tick((now-last)/1000);last=now;},50);},onSnapshot:s=>{
       movement.hidden=false;
-      if(guestColor)guestColor.disabled=true;if(guestPalette)guestPalette.disabled=true;if(guestSkill)guestSkill.disabled=true;if(guestShadow)guestShadow.disabled=true;if(guestTrust)guestTrust.disabled=true;
+      if(guestPalette)guestPalette.disabled=true;if(guestSkill)guestSkill.disabled=true;if(guestShadow)guestShadow.disabled=true;if(guestTrust)guestTrust.disabled=true;
       arena=s.game==="arena"||s.game==="shadow"||s.game==="trust";
       controls(!s.ended && !(s.count>0) && !(s.rotationLeft>0) && !!(arena?s.players:s.boards)?.[role==='host'?0:1]?.alive);
       const own=s.boards?.[role==='host'?0:1];if(skillButton){skillButton.hidden=!own?.skill||own.skill==='none';skillButton.disabled=!playable||!own||own.armed||own.cooldown>0;skillButton.textContent=(own?.skill==='shield'?'Shield':'Freeze')+(own?.armed?' ✓':own?.cooldown>0?' '+Math.ceil(own.cooldown)+' s':'');}
       if(s.game==="arena"){const i=role=== "host"?0:1,a=s.abilities[i],cd=Math.max(0,a.readyAt-s.clock);if(skillButton){skillButton.hidden=a.skill==="none";skillButton.disabled=!playable||cd>0;skillButton.textContent=a.skill+(cd?" "+Math.ceil(cd)+" s":"");}if(pullButton){pullButton.hidden=s.type!=="coop";pullButton.disabled=!playable||s.pullReady[i]>s.clock;}}
       if(s.game==="shadow"){const p=s.players[role=== "host"?0:1],cd=Math.max(0,p.readyAt-s.clock);if(skillButton){skillButton.hidden=p.skill==="none";skillButton.disabled=!playable||cd>0;skillButton.textContent=p.skill+(cd>1e6?" ✓":cd?" "+Math.ceil(cd)+" s":"");}if(pullButton)pullButton.hidden=true;}
       if(s.game==="trust"){const i=role==="host"?0:1,p=s.players[i],cd=Math.max(0,p.readyAt-s.clock);if(skillButton){skillButton.hidden=false;skillButton.disabled=!playable||p.used||cd>0||(p.skill==="focus"&&!s.boards[i].length);skillButton.textContent=p.skill+(p.used?" ✓":cd?" "+Math.ceil(cd)+" s":"");}if(pullButton)pullButton.hidden=true;}
-      if(s.ended){clearInterval(frame);frame=null;if(state==='detached'){create.disabled=false;link.hidden=true;status.textContent='Partie beendet – Mitspieler getrennt';}}
+      if(s.ended){clearInterval(frame);frame=null;if(state==='detached'){create.disabled=false;link.hidden=copyInvite.hidden=inviteStatus.hidden=true;join.hidden=false;status.textContent='Partie beendet – Mitspieler getrennt';}}
       drawMatchView(s);
     }});start.disabled=role!=='host';
   }
-  const guestColor=panel.querySelector("[data-guest-color]");
-  guestColor?.addEventListener("change",()=>{if(role==='guest'&&state==='paired')match?.colorPreference(guestColor.value);});
   const guestPalette=panel.querySelector("[data-guest-vision]");
   guestPalette?.addEventListener("change",()=>{if(role==='guest'&&state==='paired')match?.preference(guestPalette.value);});
   const guestTrust=panel.querySelector("[data-guest-trust-skill]");
@@ -156,7 +159,7 @@
   controls(false);
   skillButton?.addEventListener('click',()=>{if(playable&&!skillButton.disabled&&(authorityClient||state==='paired'||state==='detached'))input('skill');});
   function arenaNumber(key,min,max,fallback){const n=Number(panel.querySelector(`[data-arena-${key}]`)?.value);return Number.isInteger(n)&&n>=min&&n<=max?n:fallback;}
-  if(start){start.addEventListener('click',()=>{if(!match||start.disabled||role!=='host'||state!=='paired')return;if(panel.querySelector("[data-game]")?.value==="trust"){const type=panel.querySelector("[data-trust-type]").value;start.disabled=true;match.requestStart({game:"trust",type,variant:panel.querySelector("[data-trust-variant]").value,difficulty:Number(panel.querySelector("[data-trust-difficulty]").value),custom:!!panel.querySelector("[data-trust-custom]")?.checked,speed:panel.querySelector("[data-trust-custom]")?.checked?Math.max(80,Math.min(200,Number(panel.querySelector("[data-trust-speed]")?.value)||130)):130,frequency:panel.querySelector("[data-trust-frequency]")?.value||"Mittel",fake:panel.querySelector("[data-trust-fake]")?.checked??true,reverse:panel.querySelector("[data-trust-reverse]")?.checked??true,swap:panel.querySelector("[data-trust-swap]")?.checked??true,illusion:panel.querySelector("[data-trust-illusion]")?.checked??true,skills:[0,1].map(i=>type==="coop"?"focus":panel.querySelector(`[data-trust-skill${i}]`).value)});return;}if(panel.querySelector("[data-game]")?.value==="shadow"){start.disabled=true;match.requestStart({game:"shadow",type:panel.querySelector("[data-shadow-type]").value,variant:panel.querySelector("[data-shadow-variant]").value,difficulty:Number(panel.querySelector("[data-shadow-difficulty]").value),custom:!!panel.querySelector("[data-shadow-custom]")?.checked,delay:panel.querySelector("[data-shadow-custom]")?.checked?Number(panel.querySelector("[data-shadow-delay]").value):10,shadowCount:panel.querySelector("[data-shadow-custom]")?.checked?Number(panel.querySelector("[data-shadow-count]").value):3,obstacles:!!panel.querySelector("[data-shadow-obstacles]")?.checked,laser:!!panel.querySelector("[data-shadow-laser]")?.checked,zones:!!panel.querySelector("[data-shadow-zones]")?.checked,skills:[0,1].map(i=>panel.querySelector(`[data-shadow-skill${i}]`).value)});return;}if(panel.querySelector("[data-game]")?.value==="arena"){const type=panel.querySelector("[data-arena-type]").value,variant=panel.querySelector("[data-arena-variant]").value;const skills=[0,1].map(i=>panel.querySelector(`[data-arena-skill${i}]`)?.value||["safeZone","jump"][i]);if(variant==="Endless"&&skills.includes("swapEnemy")){status.textContent="Swap ist in Endless nicht verfügbar";return;}start.disabled=true;match.requestStart({type,variant,difficulty:Number(panel.querySelector("[data-arena-difficulty]")?.value||0),...(panel.querySelector("[data-arena-custom]")?.checked?{size:arenaNumber("size",6,24,12),bots:arenaNumber("bots",1,30,7),speed:arenaNumber("speed",80,200,130),warning:panel.querySelector("[data-arena-warning]")?.checked??true}:{}),skills});return;}start.disabled=true;const difficulty=panel.querySelector("[data-difficulty]")?.value||"0";const skills=[0,1].map(i=>panel.querySelector(`[data-skill${i}]`)?.value||"none");match.requestStart((mode.value.includes(":")?mode.value+":"+difficulty:mode.value+":normal:"+difficulty)+":"+skills.join(":")+":"+[0,1].map(i=>panel.querySelector(`[data-vision${i}]`)?.value||"0").join(":"),panel.querySelector("[data-host-color]")?.value);});
+  if(start){start.addEventListener('click',()=>{if(!match||start.disabled||role!=='host'||state!=='paired')return;if(panel.querySelector("[data-game]")?.value==="trust"){const type=panel.querySelector("[data-trust-type]").value;start.disabled=true;match.requestStart({game:"trust",type,variant:panel.querySelector("[data-trust-variant]").value,difficulty:Number(panel.querySelector("[data-trust-difficulty]").value),custom:!!panel.querySelector("[data-trust-custom]")?.checked,speed:panel.querySelector("[data-trust-custom]")?.checked?Math.max(80,Math.min(200,Number(panel.querySelector("[data-trust-speed]")?.value)||130)):130,frequency:panel.querySelector("[data-trust-frequency]")?.value||"Mittel",fake:panel.querySelector("[data-trust-fake]")?.checked??true,reverse:panel.querySelector("[data-trust-reverse]")?.checked??true,swap:panel.querySelector("[data-trust-swap]")?.checked??true,illusion:panel.querySelector("[data-trust-illusion]")?.checked??true,skills:[0,1].map(i=>type==="coop"?"focus":panel.querySelector(`[data-trust-skill${i}]`).value)});return;}if(panel.querySelector("[data-game]")?.value==="shadow"){start.disabled=true;match.requestStart({game:"shadow",type:panel.querySelector("[data-shadow-type]").value,variant:panel.querySelector("[data-shadow-variant]").value,difficulty:Number(panel.querySelector("[data-shadow-difficulty]").value),custom:!!panel.querySelector("[data-shadow-custom]")?.checked,delay:panel.querySelector("[data-shadow-custom]")?.checked?Number(panel.querySelector("[data-shadow-delay]").value):10,shadowCount:panel.querySelector("[data-shadow-custom]")?.checked?Number(panel.querySelector("[data-shadow-count]").value):3,obstacles:!!panel.querySelector("[data-shadow-obstacles]")?.checked,laser:!!panel.querySelector("[data-shadow-laser]")?.checked,zones:!!panel.querySelector("[data-shadow-zones]")?.checked,skills:[0,1].map(i=>panel.querySelector(`[data-shadow-skill${i}]`).value)});return;}if(panel.querySelector("[data-game]")?.value==="arena"){const type=panel.querySelector("[data-arena-type]").value,variant=panel.querySelector("[data-arena-variant]").value;const skills=[0,1].map(i=>panel.querySelector(`[data-arena-skill${i}]`)?.value||["safeZone","jump"][i]);if(variant==="Endless"&&skills.includes("swapEnemy")){status.textContent="Swap ist in Endless nicht verfügbar";return;}start.disabled=true;match.requestStart({type,variant,difficulty:Number(panel.querySelector("[data-arena-difficulty]")?.value||0),...(panel.querySelector("[data-arena-custom]")?.checked?{size:arenaNumber("size",6,24,12),bots:arenaNumber("bots",1,30,7),speed:arenaNumber("speed",80,200,130),warning:panel.querySelector("[data-arena-warning]")?.checked??true}:{}),skills});return;}start.disabled=true;const difficulty=panel.querySelector("[data-difficulty]")?.value||"0";const skills=[0,1].map(i=>panel.querySelector(`[data-skill${i}]`)?.value||"none");match.requestStart((mode.value.includes(":")?mode.value+":"+difficulty:mode.value+":normal:"+difficulty)+":"+skills.join(":")+":"+[0,1].map(i=>panel.querySelector(`[data-vision${i}]`)?.value||"0").join(":"),"#55e5e5");});
   for (const d of [-1, 1]) {
     const button = panel.querySelector(d === -1 ? '[data-left]' : '[data-right]');
     button.addEventListener('touchstart', event => {
@@ -176,7 +179,7 @@
   const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,'0')).join('');
   function render(value) {
     state = value;
-    if(guestColor&&(!match||value!=='paired'))guestColor.disabled=role!=='guest'||value!=='paired';
+
     if(guestPalette&&(!match||value!=='paired'))guestPalette.disabled=role!=='guest'||value!=='paired';
     if(guestTrust&&(!match||value!=="paired"))guestTrust.disabled=role!=="guest"||value!=="paired";
     if(guestShadow&&(!match||value!=='paired'))guestShadow.disabled=role!=='guest'||value!=='paired';
@@ -238,22 +241,25 @@
     }catch(e){if(current===generation)status.textContent=String(e);}
   }
   function open(room, host) {
-    showLobby();
+    showLobby('peer');
     close(); token = room; role = host ? 'host' : 'guest';
+    join.hidden = true;
+    peerSettings.hidden = false;
+    create.disabled = false;
     peerOptions.open = true;
     if (!new URL(location.href).searchParams.has('localLobby')) {
       const current= generation;
       const enrollmentQueue=[];
       enrollment=ArcadeRTC.resumeEnrollment?.({host,room:token,send:raw=>{if(rtc)rtc.send(raw);else enrollmentQueue.push(raw);}});
       create.disabled=true; render(host?'waiting':'connecting');
-      if(host){link.value=ArcadeOnline.invitation(location.href,token);link.hidden=false;}
-      ArcadeRTC.connect({token,host,onState:(value,error)=>{if(current!==generation)return; if(value==='paired'){render('paired');if(rtc)enrollment?.start();} else {if(value==='closed'&&match?.isActive()&&enrollment?.key){if(host)detachHost();else{match.disconnect();controls(false);state='detached';status.textContent='Verbindung getrennt – Wiederverbindung …';}generation++;rtc=null;beginResume(host);return;}if(value==='closed'&&detachHost()){generation++;rtc=null;return;}if(value==='error'&&match?.isActive()){status.textContent=error||'Verbindungsfehler';return;}render('connecting');status.textContent=error||'Verbindung getrennt';if(value==='closed'){generation++;rtc=null;create.disabled=false;link.hidden=true;}}},onMessage:raw=>{if(current!==generation)return;let m;try{m=JSON.parse(raw);}catch{}if(typeof m?.type==='string'&&m.type.startsWith('resume-enroll-')){enrollment?.receive(raw).catch(()=>{});return;}match?.receive(raw);}}).then(c=>{if(current===generation){rtc=c;for(const raw of enrollmentQueue.splice(0))rtc.send(raw);if(state==='paired')enrollment?.start();}else c.close();}).catch(e=>{if(current===generation)status.textContent=String(e);});
+      if(host){link.value=ArcadeOnline.invitation(location.href,token);link.hidden=copyInvite.hidden=false;}
+      ArcadeRTC.connect({token,host,onState:(value,error)=>{if(current!==generation)return; if(value==='paired'){render('paired');if(rtc)enrollment?.start();} else {if(value==='closed'&&match?.isActive()&&enrollment?.key){if(host)detachHost();else{match.disconnect();controls(false);state='detached';status.textContent='Verbindung getrennt – Wiederverbindung …';}generation++;rtc=null;beginResume(host);return;}if(value==='closed'&&detachHost()){generation++;rtc=null;return;}if(value==='error'&&match?.isActive()){status.textContent=error||'Verbindungsfehler';return;}render('connecting');status.textContent=error||'Verbindung getrennt';if(value==='closed'){generation++;rtc=null;create.disabled=false;link.hidden=copyInvite.hidden=inviteStatus.hidden=true;join.hidden=false;}}},onMessage:raw=>{if(current!==generation)return;let m;try{m=JSON.parse(raw);}catch{}if(typeof m?.type==='string'&&m.type.startsWith('resume-enroll-')){enrollment?.receive(raw).catch(()=>{});return;}match?.receive(raw);}}).then(c=>{if(current===generation){rtc=c;for(const raw of enrollmentQueue.splice(0))rtc.send(raw);if(state==='paired')enrollment?.start();}else c.close();}).catch(e=>{if(current===generation)status.textContent=String(e);});
       return;
     }
     channel = new BroadcastChannel('mini-arcade-lobby-v1:' + token);
     create.disabled = true;
     render(host ? 'waiting' : 'connecting');
-    if (host) { link.value = ArcadeOnline.invitation(location.href, token); link.hidden = false; }
+    if (host) { link.value = ArcadeOnline.invitation(location.href, token); link.hidden = copyInvite.hidden = false; }
     const current=generation;
     channel.onmessage = ({data:m}) => {
       if(current!==generation)return;
@@ -410,7 +416,6 @@
       if (profile !== profiles.pixel.saved) {
         field('pixel-profile-skill').value = skill;
         field('pixel-profile-vision').value = String(vision);
-        field('pixel-profile-color').value = color;
         profiles.pixel.saved = profile;
       }
     }
@@ -609,7 +614,7 @@
       const preferences = { skill: field(game + '-profile-skill').value };
       if (game === 'pixel') {
         preferences.vision = Number(field('pixel-profile-vision').value);
-        preferences.color = field('pixel-profile-color').value;
+        preferences.color = lobbyState.preferences.color ?? (lobbyState.players.find(player => player.id === lobbyState.viewerId)?.slot ? '#f6c65b' : '#55e5e5');
       }
       void saveProfile(section, save, feedback, preferences);
     });
@@ -698,7 +703,7 @@
     const rules = selectedRules();
     if (!validRuleFields(game, rules.rules)) return;
     const preferences = game === 'pixel'
-      ? {skill: field('skill0').value, vision: Number(field('vision0').value), color: field('host-color').value}
+      ? {skill: field('skill0').value, vision: Number(field('vision0').value), color: '#55e5e5'}
       : {skill: game === 'trust' && rules.mode === 'coop' ? 'focus' : field(game + '-skill0').value};
     const settings = {game, ...rules, preferences};
     close();
@@ -761,7 +766,7 @@
   function resetPublicSearch() {
     publicSearchRequest++;
     panel.removeAttribute('data-browsing-public');
-    lobbyTitle.textContent = setupTitle;
+    lobbyTitle.textContent = panel.dataset.network === 'peer' ? peerTitle : setupTitle;
     refreshPublic.removeAttribute('aria-disabled');
     publicLobbies.hidden = true;
     publicLobbies.replaceChildren();
@@ -939,7 +944,7 @@
   }
 
   function connectAuthority(invite) {
-    showLobby();
+    showLobby('server');
     close();
     join.hidden = true;
     peerSettings.hidden = true;
@@ -969,6 +974,20 @@
     event.preventDefault();
     const value = inviteField.value.trim();
     inviteField.value = '';
+    if (panel.dataset.network === 'peer') {
+      try {
+        const url = new URL(value);
+        if (url.username || url.password || url.origin !== location.origin ||
+            ![new URL('./', location.href).pathname, new URL('./index.html', location.href).pathname].includes(url.pathname)) throw Error();
+        const room = ArcadeOnline.parse(url.href);
+        if (!room) throw Error();
+        open(room, false);
+      } catch {
+        status.textContent = 'Ungültiger Peer-to-Peer-Einladungslink';
+        inviteField.focus();
+      }
+      return;
+    }
     try {
       const url = new URL(value);
       if (url.username || url.password || url.origin !== location.origin ||
