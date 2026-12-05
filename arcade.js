@@ -928,10 +928,10 @@ $('ranks').onclick = () => {
     for (const [group, records] of groups) {
       let summary = group.split('/').map(skill => tr(skillNames[skill])).join(' / ');
       summary += ' · ' + tr('Spiele') + ': ' + records.length;
-      summary += ' · ' + tr('Rekord') + ': ' + Math.max(...records.map(r => r.score)).toFixed(1);
+      summary += ' · ' + tr('Rekord') + ': ' + window.arcadeStats.best(records, r => r.score).toFixed(1);
       if (category.value === 'versus') {
         summary += ' · ' + ['p1','p2','draw'].map((outcome, i) =>
-          (i < 2 ? 'P' + (i + 1) : tr('Unentschieden')) + ': ' + records.filter(r => r.outcome === outcome).length
+          (i < 2 ? 'P' + (i + 1) : tr('Unentschieden')) + ': ' + window.arcadeStats.count(records, r => r.outcome === outcome)
         ).join(' · ');
       }
       add(summary);
@@ -956,16 +956,14 @@ $('ranks').onclick = () => {
     if (!foundLegacy && !local.length) add(tr('Noch keine Rekorde'));
     return;
   }
-  let r = allRecords()
+  let r = window.arcadeStats.top(allRecords()
     .filter(
       (r) =>
         !r.legacy && (r.skill || '') === filter.value &&
         r.variant === cfg.variant &&
         r.difficulty === cfg.difficulty &&
         r.custom === cfg.custom
-    )
-    .sort((a, b) => b.time - a.time)
-    .slice(0, 10);
+    ), r => r.time, 10);
   let q = document.createElement('p');
   q.textContent =
     tr(cfg.variant) + ' · ' + tr(cfg.difficulty) + (cfg.custom ? ' · ' + tr('Custom') : '');
@@ -990,12 +988,12 @@ $('stats').onclick = () => {
     const rounds = matchResults(mode, type);
     const summary = document.createElement('p');
     summary.textContent = (type === 'coop' ? 'CO-OP' : 'Versus') + ' · ' + tr('Spiele') + ': ' +
-      rounds.length + ' · ' + tr('Spielzeit') + ': ' + Math.round(rounds.reduce((sum, round) => sum + round.time, 0)) + ' s';
+      rounds.length + ' · ' + tr('Spielzeit') + ': ' + window.arcadeStats.duration(window.arcadeStats.sum(rounds, round => round.time)) + ' s';
     if (type === 'versus') {
-      summary.textContent += ' · P1: ' + rounds.filter(round => round.outcome === 'p1').length +
-        ' · P2: ' + rounds.filter(round => round.outcome === 'p2').length + ' · ' + tr('Unentschieden') + ': ' +
-        rounds.filter(round => round.outcome === 'draw').length;
-    } else summary.textContent += ' · ' + tr('Siege') + ': ' + rounds.filter(round => round.outcome === 'win').length;
+      summary.textContent += ' · P1: ' + window.arcadeStats.count(rounds, round => round.outcome === 'p1') +
+        ' · P2: ' + window.arcadeStats.count(rounds, round => round.outcome === 'p2') + ' · ' + tr('Unentschieden') + ': ' +
+        window.arcadeStats.count(rounds, round => round.outcome === 'draw');
+    } else summary.textContent += ' · ' + tr('Siege') + ': ' + window.arcadeStats.count(rounds, round => round.outcome === 'win');
     a.append(summary);
   }
   a.append(
@@ -1006,19 +1004,19 @@ $('stats').onclick = () => {
         ' · ' +
         tr('Siege') +
         ': ' +
-        r.filter((x) => x.win).length +
+        window.arcadeStats.count(r, x => x.win) +
         ' · ' +
         tr('Niederlagen') +
         ': ' +
-        r.filter((x) => !x.win).length +
+        window.arcadeStats.count(r, x => !x.win) +
         ' · ' +
         tr('Spielzeit') +
         ': ' +
-        Math.round(r.reduce((s, x) => s + x.time, 0)) +
+        window.arcadeStats.duration(window.arcadeStats.sum(r, x => x.time)) +
         ' s · ' +
         tr('Rekord') +
         ': ' +
-        r.reduce((max, x) => Math.max(max, x.time), 0).toFixed(1) +
+        window.arcadeStats.best(r, x => x.time).toFixed(1) +
         ' s' +
         (r.some((x) => x.legacy) ? ' · ' + tr('Enthält ältere, ungeprüfte Importe.') : '')
     )

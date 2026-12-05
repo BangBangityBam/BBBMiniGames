@@ -374,7 +374,7 @@ function show(p) {
       '</nav>';
   if (p === 'best')
     screen.innerHTML =
-      `<h2>${t(1)}</h2><p>${roundLabel()} · <b>${cfg.rounds.reduce((a, b) => a + b, 0)}</b></p>` +
+      `<h2>${t(1)}</h2><p>${roundLabel()} · <b>${window.arcadeStats.sum(cfg.rounds)}</b></p>` +
       [0, 1, 2, 3, 4]
         .map(
           (i) =>
@@ -1654,11 +1654,8 @@ function recordRun() {
 }
 function statsUI(i) {
   let q = cfg.stats?.[i];
-  let avg =
-    q && Number.isFinite(q.finished) && q.finished > 0 && Number.isFinite(q.total) && q.total >= 0
-      ? Math.round(q.total / q.finished)
-      : '-';
-  let time = q && Number.isFinite(q.time) && q.time >= 0 ? Math.round(q.time) : 0;
+  let avg = window.arcadeStats.average(q?.total, q?.finished);
+  let time = window.arcadeStats.duration(q?.time);
   return `<div>Ø ${t(15)}: ${avg} · ⏱ ${time}s</div>`;
 }
 let characterPlayer = 0;
@@ -2834,10 +2831,10 @@ function init20() {
 }
 function achievementValues() {
   return [
-    cfg.rounds.reduce((a, b) => a + b, 0),
+    window.arcadeStats.sum(cfg.rounds),
     cfg.best[2],
     cfg.best[3],
-    cfg.rounds.reduce((a, b) => a + b, 0)
+    window.arcadeStats.sum(cfg.rounds)
   ];
 }
 function unlocks() {
@@ -10005,9 +10002,9 @@ function recordExtended28(hit) {
 function extendedUI28() {
   let q = extendedStats28(cfg.extended28),
     a = cfg.stats || [],
-    time = a.reduce((s, x) => s + (Number.isFinite(x?.time) ? x.time : 0), 0),
-    rounds = a.reduce((s, x) => s + (Number.isFinite(x?.finished) ? x.finished : 0), 0),
-    longest = Math.max(0, ...a.map((x) => (Number.isFinite(x?.longest) ? x.longest : 0))),
+    time = window.arcadeStats.sum(a, x => Number.isFinite(x?.time) ? x.time : 0),
+    rounds = window.arcadeStats.sum(a, x => Number.isFinite(x?.finished) ? x.finished : 0),
+    longest = window.arcadeStats.best(a, x => Number.isFinite(x?.longest) ? x.longest : 0),
     fmt = (x) => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0'),
     max = Math.max(...q.collisions),
     fav = Object.entries(q.characters).sort((a, b) => b[1] - a[1])[0]?.[0],

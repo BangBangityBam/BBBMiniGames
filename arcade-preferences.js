@@ -3156,6 +3156,28 @@
     createAudioContext, resumeAudio, vibrate, isEditingKey, normalizeKey
   });
 
+  // Shared local leaderboard and statistics calculations. Storage remains game-specific.
+  function sum(entries, value = x => x) {
+    return entries.reduce((total, entry) => total + value(entry), 0);
+  }
+  function best(entries, value = x => x) {
+    return entries.reduce((maximum, entry) => Math.max(maximum, value(entry)), 0);
+  }
+  function top(entries, value, limit = 10) {
+    return entries.slice().sort((a, b) => value(b) - value(a)).slice(0, limit);
+  }
+  function count(entries, predicate) {
+    return entries.reduce((total, entry) => total + (predicate(entry) ? 1 : 0), 0);
+  }
+  function average(total, rounds, fallback = '-') {
+    return Number.isFinite(rounds) && rounds > 0 && Number.isFinite(total) && total >= 0
+      ? Math.round(total / rounds) : fallback;
+  }
+  function duration(seconds) {
+    return Number.isFinite(seconds) && seconds >= 0 ? Math.round(seconds) : 0;
+  }
+  window.arcadeStats = Object.freeze({ sum, best, top, count, average, duration });
+
   window.arcadeUi = Object.freeze({
     translate,
     skillChoice,
