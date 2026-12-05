@@ -715,8 +715,7 @@ function panel(title) {
   screen('panel');
   let a = $('panel');
   a.replaceChildren();
-  let h = document.createElement('h2');
-  h.textContent = tr(title);
+  let h = window.arcadeMenu.heading(tr(title));
   a.append(h);
   return a;
 }
@@ -777,15 +776,8 @@ $('modes').onclick = () => {
   button(a, 'Spielen', start);
 };
 function settingsGroup(panel, title, expanded = false) {
-  const group = document.createElement('details');
-  group.className = 'settings-group';
-  group.open = expanded;
-  const heading = document.createElement('summary');
-  heading.textContent = tr(title);
-  const content = document.createElement('div');
-  content.className = 'settings-group-content';
-  group.append(heading, content);
-  panel.append(group);
+  const { node, content } = window.arcadeMenu.group(tr(title), expanded);
+  panel.append(node);
   return content;
 }
 
