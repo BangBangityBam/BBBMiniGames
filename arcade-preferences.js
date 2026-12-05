@@ -3184,6 +3184,28 @@
     }
   }
 
+  // Shared numeric and input utilities. Keep the original coercion and bounds semantics.
+  function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+  function finiteInRange(value, min = 0, max = Number.MAX_SAFE_INTEGER) {
+    return Number.isFinite(value) && value >= min && value <= max;
+  }
+  function integerInRange(value, min = 0, max = Number.MAX_SAFE_INTEGER) {
+    return Number.isSafeInteger(value) && value >= min && value <= max;
+  }
+  function isHexColor(value) {
+    return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+  }
+  function gridPointer(event, canvas, size) {
+    const r = canvas.getBoundingClientRect();
+    return [
+      clamp(Math.floor(((event.clientX - r.left) / r.width) * size), 0, size - 1),
+      clamp(Math.floor(((event.clientY - r.top) / r.height) * size), 0, size - 1)
+    ];
+  }
+  window.arcadeUtils = Object.freeze({ clamp, finiteInRange, integerInRange, isHexColor, gridPointer });
+
   // Shared platform primitives; game-specific audio envelopes and controls remain local.
   function createAudioContext() {
     return new (window.AudioContext || window.webkitAudioContext)();

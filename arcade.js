@@ -121,11 +121,11 @@ function normalizeConfig(input, id = mode) {
     ['shadowCount', 1, 5]
   ]) {
     if (Number.isFinite(input[name]))
-      result[name] = Math.round(Math.max(min, Math.min(max, input[name])));
+      result[name] = Math.round(window.arcadeUtils.clamp(input[name], min, max));
   }
   if ([8, 12, 16].includes(+input.arena)) result.arena = +input.arena;
   for (const name of ['color', 'theme', 'shadowColor', 'accent']) {
-    if (typeof input[name] === 'string' && /^#[0-9a-f]{6}$/i.test(input[name]))
+    if (window.arcadeUtils.isHexColor(input[name]))
       result[name] = input[name];
   }
   return result;
@@ -1472,7 +1472,7 @@ joy.onpointermove = (e) => {
     x = e.clientX - r.left - ox,
     y = e.clientY - r.top - oy,
     n = Math.hypot(x, y),
-    rad = Math.max(24, Math.min(48, r.height * 0.32));
+    rad = window.arcadeUtils.clamp(r.height * 0.32, 24, 48);
   jx = n > 7 ? x / n : 0;
   jy = n > 7 ? y / n : 0;
   pos($('knob'), ox + x * Math.min(1, rad / (n || 1)), oy + y * Math.min(1, rad / (n || 1)));
@@ -1498,8 +1498,8 @@ function direction() {
 function move(o, x, y, dt, s) {
   let n = Math.hypot(x, y);
   if (n) {
-    o.x = Math.max(7, Math.min(353, o.x + (x / n) * dt * s));
-    o.y = Math.max(7, Math.min(353, o.y + (y / n) * dt * s));
+    o.x = window.arcadeUtils.clamp(o.x + (x / n) * dt * s, 7, 353);
+    o.y = window.arcadeUtils.clamp(o.y + (y / n) * dt * s, 7, 353);
   }
 }
 function tile(o) {
@@ -1675,8 +1675,8 @@ function activateArenaSkill(state, player, opponents, now, heading, size) {
     const length = Math.hypot(...heading);
     if (!length) return false;
     const distance = 720 / size;
-    player.x = Math.max(7, Math.min(353, player.x + heading[0] / length * distance));
-    player.y = Math.max(7, Math.min(353, player.y + heading[1] / length * distance));
+    player.x = window.arcadeUtils.clamp(player.x + heading[0] / length * distance, 7, 353);
+    player.y = window.arcadeUtils.clamp(player.y + heading[1] / length * distance, 7, 353);
     state.readyAt = now + 8;
   } else return false;
   return true;
@@ -1957,7 +1957,7 @@ function paint() {
 }
 function loop(now) {
   if (!running) return;
-  const elapsed = Math.max(0, Math.min(0.2, (now - last) / 1000));
+  const elapsed = window.arcadeUtils.clamp((now - last) / 1000, 0, 0.2);
   last = now;
   acc += elapsed;
   while (acc + 1e-9 >= simulationStep) {
@@ -2309,7 +2309,7 @@ else if (languageRequested) window.arcadeUi.chooseLanguage();
 
 // Local Trust versus: independent simulation boards, shared clock, viewer-specific decoys.
 const finite = (value, min = 0, max = Number.MAX_SAFE_INTEGER) =>
-  Number.isFinite(value) && value >= min && value <= max;
+  window.arcadeUtils.finiteInRange(value, min, max);
 const onBoard = (player) =>
   finite(player?.x, 7, 353) && finite(player?.y, 7, 353);
 const matchList = (value, test, limit) =>

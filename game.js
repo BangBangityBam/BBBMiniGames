@@ -625,7 +625,7 @@ function move(d) {
     countLeft <= 0 &&
     !(effective39() === 'rotation' && rotationFrozen(rotationState))
   ) {
-    let next = Math.max(0, Math.min(cols - 1, player + (effective39() === 'reverse' ? -d : d)));
+    let next = window.arcadeUtils.clamp(player + (effective39() === 'reverse' ? -d : d), 0, cols - 1);
     if (next === player) return;
     player = next;
     if (collision()) {
@@ -909,13 +909,7 @@ function openEditor(index = cfg.skin ?? -1) {
   let c = document.querySelector('#editorCanvas');
   let down = false,
     prev = null;
-  const pos = (e) => {
-    let r = c.getBoundingClientRect();
-    return [
-      Math.max(0, Math.min(edN - 1, Math.floor(((e.clientX - r.left) / r.width) * edN))),
-      Math.max(0, Math.min(edN - 1, Math.floor(((e.clientY - r.top) / r.height) * edN)))
-    ];
-  };
+  const pos = (e) => window.arcadeUtils.gridPointer(e, c, edN);
   c.onpointerdown = (e) => {
     e.preventDefault();
     c.setPointerCapture(e.pointerId);
@@ -1189,21 +1183,19 @@ const esc = (x) =>
   );
 cfg.skinType ??= cfg.skin >= 0 ? 'custom' : 'solid';
 cfg.preset ??= 0;
+const designNames = Object.freeze(Array.from({ length: 50 }, (_, i) => String(i + 1).padStart(2, '0')));
 {
   let used = new Set();
   for (let d of cfg.designs) {
     if (!/^(0[1-9]|[1-4][0-9]|50)$/.test(d.name || '') || used.has(d.name))
-      d.name = Array.from({ length: 50 }, (_, i) => String(i + 1).padStart(2, '0')).find(
-        (n) => !used.has(n)
-      );
+      d.name = designNames.find((n) => !used.has(n));
     used.add(d.name);
   }
   save();
 }
 function freeName() {
-  return Array.from({ length: 50 }, (_, i) => String(i + 1).padStart(2, '0')).find(
-    (n) => !cfg.designs.some((d) => d.name === n)
-  );
+  const used = new Set(cfg.designs.map(d => d.name));
+  return designNames.find(n => !used.has(n));
 }
 function syncAppearance() {
   Object.assign(cfg, window.arcadeAppearance.read());
@@ -2815,7 +2807,7 @@ function init20() {
   cfg.eco ??= false;
   cfg.randomSkin ??= false;
   cfg.vibrationScale29 = Number.isFinite(cfg.vibrationScale29)
-    ? Math.max(0, Math.min(200, cfg.vibrationScale29))
+    ? window.arcadeUtils.clamp(cfg.vibrationScale29, 0, 200)
     : 100;
   delete cfg.vibrationPower;
   cfg.ach ??= [];
@@ -9071,11 +9063,7 @@ function snapshot22(leaving = false) {
   }
 }
 function validRun22(q) {
-  const num = (v, min = 0, max = Number.MAX_SAFE_INTEGER) =>
-    Number.isFinite(v) && v >= min && v <= max;
-  const int = (v, min = 0, max = Number.MAX_SAFE_INTEGER) =>
-    Number.isSafeInteger(v) && v >= min && v <= max;
-  const color = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+  const { finiteInRange: num, integerInRange: int, isHexColor: color } = window.arcadeUtils;
   const row = (r) =>
     r &&
     int(r.gap, -1, 6) &&
@@ -9800,13 +9788,7 @@ openEditor = function (i) {
     pointer = null,
     gestureTool = null,
     gestureN = 0;
-  const pos = (e) => {
-    const r = c.getBoundingClientRect();
-    return [
-      Math.max(0, Math.min(edN - 1, Math.floor(((e.clientX - r.left) / r.width) * edN))),
-      Math.max(0, Math.min(edN - 1, Math.floor(((e.clientY - r.top) / r.height) * edN)))
-    ];
-  };
+  const pos = (e) => window.arcadeUtils.gridPointer(e, c, edN);
   const down = c.onpointerdown,
     move = c.onpointermove,
     up = c.onpointerup,
@@ -10945,7 +10927,7 @@ function localMove39(i, d) {
     (q.kind === 'rotation' && rotationFrozen(q.rotation))
   )
     return;
-  b.player = Math.max(0, Math.min(6, b.player + (q.kind === 'reverse' ? -d : d)));
+  b.player = window.arcadeUtils.clamp(b.player + (q.kind === 'reverse' ? -d : d), 0, 6);
   localHit39(b);
 }
 function localDraw39(q) {
