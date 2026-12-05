@@ -125,7 +125,8 @@ async function checkbox(page) {
       await page.locator('.settingsPanel29').waitFor({state:'visible'});
       await page.locator('.settingsHead29 button').click();
       await page.locator('.settingsHead29 button').click();
-      await page.locator('#screen button[onclick="show(\'choose\')"]').click();
+      await page.locator('#screen button.play-action').click();
+      await page.locator('#screen button[onclick="chooseVariant(\'normal\')"]').click();
       await page.locator('#screen button[onclick="instructions(0)"]').click();
       const start = page.locator('#screen button[onclick="start(0)"]');
       if (await start.isVisible()) await start.click();
