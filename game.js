@@ -10298,29 +10298,26 @@ show = function (p) {
   screen.replaceChildren();
   const head = make('div');
   head.className = 'settingsHead29';
-  const title = make('h2', settingsSection29 < 0 ? t(2) : names[settingsSection29]);
-  const back = make('button', '←');
-  back.setAttribute('aria-label', t(6));
-  back.onclick = () => {
+  const title = window.arcadeMenu.heading(settingsSection29 < 0 ? t(2) : names[settingsSection29]);
+  const back = window.arcadeMenu.button('←', () => {
     if (settingsSection29 < 0) show('menu');
     else {
       settingsSection29 = -1;
       show('settings');
     }
-  };
+  });
+  back.setAttribute('aria-label', t(6));
   head.append(back, title);
   screen.append(head);
   document.querySelector('#navBack').hidden = true;
   if (settingsSection29 < 0) {
     names.slice(0, 5).forEach((n, i) => {
-      const b = make('button');
-      b.className = 'settingsCategory29';
-      b.textContent = ['♫', '◈', '✥', '◎', '▤'][i] + '  ' + n + '  ›';
-      b.onclick = () => {
+      const b = window.arcadeMenu.button(['♫', '◈', '✥', '◎', '▤'][i] + '  ' + n + '  ›', () => {
         settingsSection29 = i;
         show('settings');
         window.scrollTo(0, 0);
-      };
+      });
+      b.className = 'settingsCategory29';
       screen.append(b);
     });
   } else {
@@ -10799,10 +10796,8 @@ function clearLocalRound(type) {
   } catch {}
 }
 function addModeContinue(menu, label, resume) {
-  const button = document.createElement('button');
+  const button = window.arcadeMenu.button(window.arcadeUi.translate('Fortsetzen') + ' · ' + label, resume);
   button.className = 'resume-action';
-  button.textContent = window.arcadeUi.translate('Fortsetzen') + ' · ' + label;
-  button.onclick = resume;
   menu.prepend(button);
 }
 function addLocalContinueButtons(menu) {

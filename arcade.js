@@ -720,9 +720,7 @@ function panel(title) {
   return a;
 }
 function button(a, label, fn) {
-  let b = document.createElement('button');
-  b.textContent = tr(label);
-  b.onclick = fn;
+  let b = window.arcadeMenu.button(tr(label), fn);
   a.append(b);
   return b;
 }
